@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>登録済みリスト</title>
+  <title>データ登録</title>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -16,366 +16,235 @@
     }
     .container {
       width: 100%;
-      max-width: 780px;
+      max-width: 540px;
       margin: 0 auto;
       padding: 16px 16px 36px;
     }
-    .header-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .header-bar h2 {
-      margin: 0;
-      font-size: 20px;
-    }
-    .header-controls {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: nowrap;
-    }
-    .filter-select {
-      min-height: 42px;
-      max-width: 210px;
+    .card-box {
       background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 18px 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    h2 {
+      margin: 0 0 18px;
+      font-size: 20px;
+      line-height: 1.35;
+    }
+    .form-group {
+      margin-bottom: 18px;
+    }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #1e293b;
+    }
+    input[type="text"], select {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 12px;
+      font-size: 16px;
       color: #0f172a;
-      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
       border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 14px;
-      font-weight: 600;
+    }
+    input[type="text"]:focus, select:focus {
+      outline: none;
+      border-color: #007bff;
+    }
+
+    /* アイテム選択ボタン群（スマホ2列・広い画面3列） */
+    .item-buttons {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    @media (min-width: 480px) {
+      .item-buttons {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+    .item-btn {
+      min-height: 48px;
+      padding: 10px 8px;
+      font-size: 15px;
+      line-height: 1.3;
+      background: #f1f5f9;
+      color: #1e293b;
+      border: 2px solid #cbd5e1;
+      border-radius: 8px;
       cursor: pointer;
+      word-break: break-word;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
-    .filter-select:focus {
-      outline: 2px solid #007bff;
-      outline-offset: 1px;
+    .item-btn:active {
+      transform: scale(0.99);
     }
-    .refresh-btn {
-      min-height: 42px;
+    .item-btn.active {
+      background: #007bff;
+      color: #ffffff;
+      border-color: #0056b3;
+      font-weight: 700;
+    }
+
+    /* 月・日・時プルダウン */
+    .date-selects {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .submit-btn {
+      width: 100%;
+      min-height: 50px;
+      padding: 12px 16px;
+      font-size: 16px;
+      font-weight: 700;
       background: #007bff;
       color: #ffffff;
       border: none;
-      padding: 8px 14px;
       border-radius: 8px;
-      font-size: 14px;
-      font-weight: 700;
       cursor: pointer;
-      white-space: nowrap;
+      margin-top: 4px;
     }
-    .refresh-btn:hover { background: #0062cc; }
-    .refresh-btn:disabled { background: #94a3b8; cursor: default; }
+    .submit-btn:hover { background: #0062cc; }
+    .submit-btn:disabled { background: #94a3b8; cursor: default; }
 
-    .item-card {
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 10px;
-      background: #ffffff;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    }
-    .item-row {
+    .nav-links {
       display: flex;
-      align-items: center;
+      flex-wrap: wrap;
       justify-content: space-between;
       gap: 12px;
-    }
-    .item-meta {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-      flex: 1 1 auto;
-      min-width: 0;
-    }
-    .item-title {
-      font-size: 15px;
-      font-weight: 700;
-      line-height: 1.35;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      min-width: 0;
-    }
-    .item-date {
-      font-size: 12.5px;
-      color: #475569;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .right-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-    .countdown {
-      font-weight: 700;
-      color: #dc2626;
-      background: #fef2f2;
-      border: 1px solid #fecaca;
-      padding: 6px 10px;
-      border-radius: 6px;
-      white-space: nowrap;
-      font-size: 13px;
-    }
-    .delete-btn {
-      min-height: 38px;
-      background: #dc3545;
-      color: #ffffff;
-      border: none;
-      padding: 7px 12px;
-      border-radius: 6px;
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid #e2e8f0;
       font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
     }
-    .delete-btn:hover { background: #c82333; }
-    .delete-btn:disabled { background: #94a3b8; cursor: default; }
-
-    .empty-msg {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 20px 16px;
-      text-align: center;
-      color: #475569;
-      font-size: 15px;
+    .nav-links a {
+      color: #0066cc;
+      text-decoration: none;
+      font-weight: 600;
+      padding: 6px 2px;
     }
-
-    @media (max-width: 600px) {
-      .header-bar {
-        flex-wrap: wrap;
-      }
-      .header-controls {
-        width: 100%;
-      }
-      .filter-select {
-        flex: 1 1 auto;
-        max-width: none;
-      }
-      .item-row {
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-      .item-meta {
-        width: 100%;
-      }
-      .right-actions {
-        margin-left: auto;
-      }
-    }
+    .nav-links a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
   <div class="container">
-    <div class="header-bar">
-      <h2>登録済みリスト</h2>
-      <div class="header-controls">
-        <select id="filterSelect" class="filter-select" aria-label="アイテム絞り込み" onchange="applyFilter()">
-          <option value="ALL">ALL</option>
-        </select>
-        <button type="button" id="refreshBtn" class="refresh-btn" onclick="loadList()">更新</button>
-      </div>
-    </div>
+    <div class="card-box">
+      <h2>新規登録</h2>
 
-    <div id="listContainer"><div class="empty-msg">読み込み中...</div></div>
+      <div class="form-group">
+        <label>取得種類選択</label>
+        <div id="itemButtons" class="item-buttons">読み込み中...</div>
+      </div>
+
+      <div class="form-group">
+        <label for="text2">名前</label>
+        <input type="text" id="text2" placeholder="必ずユーザー名を入力" autocomplete="nickname">
+      </div>
+
+      <div class="form-group">
+        <label>取得日時</label>
+        <div class="date-selects">
+          <select id="month" aria-label="月"></select>
+          <select id="day" aria-label="日"></select>
+          <select id="hour" aria-label="時"></select>
+        </div>
+      </div>
+
+      <button type="button" id="submitBtn" class="submit-btn" onclick="submitData()">アイテム登録</button>
+
+
+    </div>
   </div>
 
   <script>
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbwtKsj64AhL5ilrujtCl3MfAI6JIajIp2vUF7GInhJB38gepEt-f2EQEcqwOeJgcyZ4tQ/exec';
-    const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000; // 5日間（120時間）
 
-    let allActiveItems = [];
+    let items = ['アイテム1', 'アイテム2', 'アイテム3', 'アイテム4', 'アイテム5', 'アイテム6'];
+    let selectedItem = '';
 
-    window.onload = loadList;
+    window.onload = async function() {
+      const monthSel = document.getElementById('month');
+      const daySel = document.getElementById('day');
+      const hourSel = document.getElementById('hour');
 
-    // スプレッドシートB列「アイテム」の値を取得
-    function getColBValue(item) {
-      if (!item || typeof item !== 'object') return '';
-      const raw =
-        item.text1 ??
-        item.item ??
-        item.colB ??
-        item.b ??
-        '';
-      return String(raw).trim();
-    }
+      for (let m = 1; m <= 12; m++) monthSel.add(new Option(m + '月', m));
+      for (let d = 1; d <= 31; d++) daySel.add(new Option(d + '日', d));
+      for (let h = 0; h <= 23; h++) hourSel.add(new Option(h + '時', h));
 
-    function parseSelectedDateToTimestamp(selectedDateStr, referenceTimestamp) {
-      const match = String(selectedDateStr || '').match(/(\d{1,2})月(\d{1,2})日\s*(\d{1,2})時/);
-      if (!match) {
-        return referenceTimestamp || new Date().getTime();
-      }
+      const now = new Date();
+      monthSel.value = now.getMonth() + 1;
+      daySel.value = now.getDate();
+      hourSel.value = now.getHours();
 
-      const month = parseInt(match[1], 10);
-      const day = parseInt(match[2], 10);
-      const hour = parseInt(match[3], 10);
+      await loadItemNames();
+    };
 
-      const refDate = new Date(referenceTimestamp || new Date().getTime());
-      let year = refDate.getFullYear();
-
-      if (refDate.getMonth() + 1 === 12 && month === 1) {
-        year += 1;
-      } else if (refDate.getMonth() + 1 === 1 && month === 12) {
-        year -= 1;
-      }
-
-      return new Date(year, month - 1, day, hour, 0, 0, 0).getTime();
-    }
-
-    async function purgeExpiredFromSheet(expiredIds) {
-      if (!expiredIds || expiredIds.length === 0) return;
+    async function loadItemNames() {
       try {
-        await fetch(GAS_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'deleteMany',
-            ids: expiredIds
-          })
-        });
+        const res = await fetch(`${GAS_URL}?mode=items`);
+        const data = await res.json();
+        if (Array.isArray(data.items) && data.items.length > 0) {
+          items = data.items;
+        }
       } catch (e) {
-        console.error('期限切れデータのシート削除に失敗:', e);
+        console.error('ボタン名称の取得に失敗:', e);
       }
+      renderItemButtons();
     }
 
-    // スプレッドシートB列「アイテム」の値からプルダウン選択肢を生成
-    function updateFilterOptions(items) {
-      const selectEl = document.getElementById('filterSelect');
-      const previousSelection = selectEl.value;
+    function renderItemButtons() {
+      const container = document.getElementById('itemButtons');
+      container.innerHTML = '';
+      selectedItem = '';
 
-      const uniqueColBValues = Array.from(
-        new Set(
-          items
-            .map(item => getColBValue(item))
-            .filter(val => val !== '')
-        )
-      );
+      items.forEach(itemName => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'item-btn';
+        btn.innerText = itemName;
 
-      selectEl.innerHTML = '<option value="ALL">ALL</option>';
+        btn.onclick = function() {
+          if (selectedItem === itemName) {
+            selectedItem = '';
+            btn.classList.remove('active');
+          } else {
+            document.querySelectorAll('.item-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedItem = itemName;
+          }
+        };
 
-      uniqueColBValues.forEach(val => {
-        const option = document.createElement('option');
-        option.value = val;
-        option.textContent = val;
-        selectEl.appendChild(option);
+        container.appendChild(btn);
       });
-
-      if (previousSelection === 'ALL' || uniqueColBValues.includes(previousSelection)) {
-        selectEl.value = previousSelection;
-      } else {
-        selectEl.value = 'ALL';
-      }
     }
 
-    function applyFilter() {
-      const selectedColB = document.getElementById('filterSelect').value;
-      const filteredItems = selectedColB === 'ALL'
-        ? allActiveItems
-        : allActiveItems.filter(item => getColBValue(item) === selectedColB);
+    async function submitData() {
+      const text2 = document.getElementById('text2').value.trim();
+      const m = document.getElementById('month').value;
+      const d = document.getElementById('day').value;
+      const h = document.getElementById('hour').value;
+      const selectedDate = `${m}月${d}日 ${h}時`;
 
-      renderItems(filteredItems, selectedColB !== 'ALL');
-    }
-
-    function renderItems(items, isFiltered = false) {
-      const container = document.getElementById('listContainer');
-
-      if (!items || items.length === 0) {
-        container.innerHTML = isFiltered
-          ? '<div class="empty-msg">選択したアイテムに一致するデータはありません。</div>'
-          : '<div class="empty-msg">表示できる登録データはありません。</div>';
+      if (!selectedItem) {
+        alert('アイテムを選択してください');
         return;
       }
 
-      container.innerHTML = '';
-
-      items.forEach(item => {
-        const days = Math.floor(item.totalRemainingHours / 24);
-        const hours = item.totalRemainingHours % 24;
-        const countdownText = `残り ${days}日${hours}時間`;
-        const titleText = `${item.text1 || ''} / ${item.text2 || ''}`;
-
-        const card = document.createElement('div');
-        card.className = 'item-card';
-        card.dataset.id = item.id;
-        card.innerHTML = `
-          <div class="item-row">
-            <div class="item-meta">
-              <div class="item-title" title="${escapeHtml(titleText)}">${escapeHtml(titleText)}</div>
-              <div class="item-date">取得日時: ${escapeHtml(item.selectedDate)}</div>
-            </div>
-            <div class="right-actions">
-              <div class="countdown">${countdownText}</div>
-              <button type="button" class="delete-btn" onclick="deleteItem('${escapeHtml(String(item.id))}', this)">削除</button>
-            </div>
-          </div>
-        `;
-
-        container.appendChild(card);
-      });
-    }
-
-    async function loadList() {
-      const container = document.getElementById('listContainer');
-      const refreshBtn = document.getElementById('refreshBtn');
-
-      refreshBtn.disabled = true;
-      refreshBtn.innerText = '更新中...';
-
-      try {
-        const res = await fetch(GAS_URL);
-        const data = await res.json();
-
-        const now = new Date().getTime();
-        const expiredIds = [];
-        const activeItems = [];
-
-        data.forEach(item => {
-          const baseTime = parseSelectedDateToTimestamp(item.selectedDate, item.createdAt);
-          const deadline = baseTime + FIVE_DAYS_MS;
-          const remainingMs = deadline - now;
-          const totalRemainingHours = Math.ceil(remainingMs / (1000 * 60 * 60));
-
-          if (remainingMs <= 0 || totalRemainingHours <= 0) {
-            if (item.id) expiredIds.push(item.id);
-          } else {
-            activeItems.push({
-              ...item,
-              remainingMs,
-              totalRemainingHours
-            });
-          }
-        });
-
-        if (expiredIds.length > 0) {
-          await purgeExpiredFromSheet(expiredIds);
-        }
-
-        activeItems.sort((a, b) => a.remainingMs - b.remainingMs);
-        allActiveItems = activeItems;
-
-        updateFilterOptions(allActiveItems);
-        applyFilter();
-
-      } catch (error) {
-        container.innerHTML = '<div class="empty-msg">データの読み込みに失敗しました。</div>';
-        console.error(error);
-      } finally {
-        refreshBtn.disabled = false;
-        refreshBtn.innerText = '更新';
+      if (!text2) {
+        alert('名前を入力してください');
+        return;
       }
-    }
 
-    async function deleteItem(id, btnElement) {
-      if (!confirm('このデータを削除しますか？')) return;
-
-      btnElement.disabled = true;
-      btnElement.innerText = '削除中...';
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.innerText = '登録中...';
 
       try {
         await fetch(GAS_URL, {
@@ -383,28 +252,24 @@
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
-            action: 'delete',
-            id: id
+            action: 'add',
+            text1: selectedItem,
+            text2: text2,
+            selectedDate: selectedDate
           })
         });
+        alert('登録しました！');
 
-        allActiveItems = allActiveItems.filter(item => String(item.id) !== String(id));
-        updateFilterOptions(allActiveItems);
-        applyFilter();
-
+        document.getElementById('text2').value = '';
+        document.querySelectorAll('.item-btn').forEach(b => b.classList.remove('active'));
+        selectedItem = '';
       } catch (error) {
-        alert('削除に失敗しました。通信環境を確認してください。');
+        alert('エラーが発生しました');
         console.error(error);
-        btnElement.disabled = false;
-        btnElement.innerText = '削除';
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'スプレッドシートへ登録';
       }
-    }
-
-    function escapeHtml(str) {
-      if (!str) return '';
-      return String(str).replace(/[&<>"']/g, function(m) {
-        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
-      });
     }
   </script>
 </body>
