@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ボタン名称の登録管理</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      touch-action: manipulation;
+    }
+    .container {
+      width: 100%;
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 16px 16px 36px;
+    }
+    .card-box {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 18px 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 20px;
+      line-height: 1.35;
+    }
+    .hint {
+      font-size: 13px;
+      color: #475569;
+      margin-bottom: 16px;
+      line-height: 1.55;
+    }
+    .item-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      align-items: center;
+    }
+    .item-row input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      min-height: 46px;
+      padding: 10px 12px;
+      font-size: 16px;
+      color: #0f172a;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+    }
+    .item-row input[type="text"]:focus {
+      outline: none;
+      border-color: #007bff;
+    }
+    .remove-btn {
+      min-height: 46px;
+      background: #dc3545;
+      color: #ffffff;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .remove-btn:hover { background: #c82333; }
+
+    .add-btn {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 12px;
+      font-size: 15px;
+      font-weight: 600;
+      background: #f1f5f9;
+      color: #1e293b;
+      border: 1.5px dashed #94a3b8;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 4px;
+      margin-bottom: 16px;
+    }
+    .add-btn:hover { background: #e2e8f0; }
+
+    .save-btn {
+      width: 100%;
+      min-height: 50px;
+      padding: 12px 16px;
+      font-size: 16px;
+      font-weight: 700;
+      background: #198754;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .save-btn:hover { background: #157347; }
+    .save-btn:disabled { background: #94a3b8; cursor: default; }
+
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 14px;
+    }
+    .nav-links a {
+      color: #0066cc;
+      text-decoration: none;
+      font-weight: 600;
+      padding: 6px 2px;
+    }
+    .nav-links a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card-box">
+      <h2>ボタン名称の登録管理</h2>
+      <div class="hint">
+        登録画面（に表示するボタンの名称を管理します。<br>
+        保存すると反映されます。
+      </div>
+
+      <div id="itemsContainer">読み込み中...</div>
+
+      <button type="button" class="add-btn" onclick="addRow('')">＋ ボタンを追加</button>
+      <button type="button" id="saveBtn" class="save-btn" onclick="saveItems()">保存</button>
+
+    </div>
+  </div>
+
+  <script>
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbwtKsj64AhL5ilrujtCl3MfAI6JIajIp2vUF7GInhJB38gepEt-f2EQEcqwOeJgcyZ4tQ/exec';
+    const DEFAULT_ITEMS = ['アイテム1', 'アイテム2', 'アイテム3', 'アイテム4', 'アイテム5', 'アイテム6'];
+
+    window.onload = loadItems;
+
+    async function loadItems() {
+      const container = document.getElementById('itemsContainer');
+      try {
+        const res = await fetch(`${GAS_URL}?mode=items`);
+        const data = await res.json();
+        const list = (Array.isArray(data.items) && data.items.length > 0) ? data.items : DEFAULT_ITEMS;
+
+        container.innerHTML = '';
+        list.forEach(name => addRow(name));
+      } catch (e) {
+        container.innerHTML = '';
+        DEFAULT_ITEMS.forEach(name => addRow(name));
+        console.error('ボタン名称の読み込みに失敗:', e);
+      }
+    }
+
+    function addRow(value) {
+      const container = document.getElementById('itemsContainer');
+      const row = document.createElement('div');
+      row.className = 'item-row';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = 'ボタン名称を入力';
+      input.value = value;
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'remove-btn';
+      delBtn.innerText = '削除';
+      delBtn.onclick = function() {
+        row.remove();
+      };
+
+      row.appendChild(input);
+      row.appendChild(delBtn);
+      container.appendChild(row);
+    }
+
+    async function saveItems() {
+      const inputs = document.querySelectorAll('#itemsContainer input[type="text"]');
+      const items = Array.from(inputs)
+        .map(input => input.value.trim())
+        .filter(val => val !== '');
+
+      if (items.length === 0) {
+        alert('ボタン名称を1つ以上入力してください');
+        return;
+      }
+
+      const saveBtn = document.getElementById('saveBtn');
+      saveBtn.disabled = true;
+      saveBtn.innerText = '保存中...';
+
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'saveItems',
+            items: items
+          })
+        });
+
+        alert('ボタン名称を保存しました！');
+        setTimeout(loadItems, 800);
+      } catch (e) {
+        alert('保存に失敗しました。通信環境やGASのURLを確認してください。');
+        console.error(e);
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.innerText = 'スプレッドシートに保存';
+      }
+    }
+  </script>
+</body>
+</html>

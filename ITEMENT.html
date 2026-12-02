@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>データ登録</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      touch-action: manipulation;
+    }
+    .container {
+      width: 100%;
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 16px 16px 36px;
+    }
+    .card-box {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 18px 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    h2 {
+      margin: 0 0 18px;
+      font-size: 20px;
+      line-height: 1.35;
+    }
+    .form-group {
+      margin-bottom: 18px;
+    }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #1e293b;
+    }
+    input[type="text"], select {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 12px;
+      font-size: 16px;
+      color: #0f172a;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+    }
+    input[type="text"]:focus, select:focus {
+      outline: none;
+      border-color: #007bff;
+    }
+
+    /* アイテム選択ボタン群（スマホ2列・広い画面3列） */
+    .item-buttons {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    @media (min-width: 480px) {
+      .item-buttons {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+    .item-btn {
+      min-height: 48px;
+      padding: 10px 8px;
+      font-size: 15px;
+      line-height: 1.3;
+      background: #f1f5f9;
+      color: #1e293b;
+      border: 2px solid #cbd5e1;
+      border-radius: 8px;
+      cursor: pointer;
+      word-break: break-word;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .item-btn:active {
+      transform: scale(0.99);
+    }
+    .item-btn.active {
+      background: #007bff;
+      color: #ffffff;
+      border-color: #0056b3;
+      font-weight: 700;
+    }
+
+    /* 月・日・時プルダウン */
+    .date-selects {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .submit-btn {
+      width: 100%;
+      min-height: 50px;
+      padding: 12px 16px;
+      font-size: 16px;
+      font-weight: 700;
+      background: #007bff;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .submit-btn:hover { background: #0062cc; }
+    .submit-btn:disabled { background: #94a3b8; cursor: default; }
+
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 14px;
+    }
+    .nav-links a {
+      color: #0066cc;
+      text-decoration: none;
+      font-weight: 600;
+      padding: 6px 2px;
+    }
+    .nav-links a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card-box">
+      <h2>新規登録</h2>
+
+      <div class="form-group">
+        <label>取得種類選択</label>
+        <div id="itemButtons" class="item-buttons">読み込み中...</div>
+      </div>
+
+      <div class="form-group">
+        <label for="text2">名前</label>
+        <input type="text" id="text2" placeholder="必ずユーザー名を入力" autocomplete="nickname">
+      </div>
+
+      <div class="form-group">
+        <label>取得日時</label>
+        <div class="date-selects">
+          <select id="month" aria-label="月"></select>
+          <select id="day" aria-label="日"></select>
+          <select id="hour" aria-label="時"></select>
+        </div>
+      </div>
+
+      <button type="button" id="submitBtn" class="submit-btn" onclick="submitData()">アイテム登録</button>
+
+
+    </div>
+  </div>
+
+  <script>
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbwtKsj64AhL5ilrujtCl3MfAI6JIajIp2vUF7GInhJB38gepEt-f2EQEcqwOeJgcyZ4tQ/exec';
+
+    let items = ['アイテム1', 'アイテム2', 'アイテム3', 'アイテム4', 'アイテム5', 'アイテム6'];
+    let selectedItem = '';
+
+    window.onload = async function() {
+      const monthSel = document.getElementById('month');
+      const daySel = document.getElementById('day');
+      const hourSel = document.getElementById('hour');
+
+      for (let m = 1; m <= 12; m++) monthSel.add(new Option(m + '月', m));
+      for (let d = 1; d <= 31; d++) daySel.add(new Option(d + '日', d));
+      for (let h = 0; h <= 23; h++) hourSel.add(new Option(h + '時', h));
+
+      const now = new Date();
+      monthSel.value = now.getMonth() + 1;
+      daySel.value = now.getDate();
+      hourSel.value = now.getHours();
+
+      await loadItemNames();
+    };
+
+    async function loadItemNames() {
+      try {
+        const res = await fetch(`${GAS_URL}?mode=items`);
+        const data = await res.json();
+        if (Array.isArray(data.items) && data.items.length > 0) {
+          items = data.items;
+        }
+      } catch (e) {
+        console.error('ボタン名称の取得に失敗:', e);
+      }
+      renderItemButtons();
+    }
+
+    function renderItemButtons() {
+      const container = document.getElementById('itemButtons');
+      container.innerHTML = '';
+      selectedItem = '';
+
+      items.forEach(itemName => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'item-btn';
+        btn.innerText = itemName;
+
+        btn.onclick = function() {
+          if (selectedItem === itemName) {
+            selectedItem = '';
+            btn.classList.remove('active');
+          } else {
+            document.querySelectorAll('.item-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedItem = itemName;
+          }
+        };
+
+        container.appendChild(btn);
+      });
+    }
+
+    async function submitData() {
+      const text2 = document.getElementById('text2').value.trim();
+      const m = document.getElementById('month').value;
+      const d = document.getElementById('day').value;
+      const h = document.getElementById('hour').value;
+      const selectedDate = `${m}月${d}日 ${h}時`;
+
+      if (!selectedItem) {
+        alert('アイテムを選択してください');
+        return;
+      }
+
+      if (!text2) {
+        alert('名前を入力してください');
+        return;
+      }
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.innerText = '登録中...';
+
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'add',
+            text1: selectedItem,
+            text2: text2,
+            selectedDate: selectedDate
+          })
+        });
+        alert('登録しました！');
+
+        document.getElementById('text2').value = '';
+        document.querySelectorAll('.item-btn').forEach(b => b.classList.remove('active'));
+        selectedItem = '';
+      } catch (error) {
+        alert('エラーが発生しました');
+        console.error(error);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'スプレッドシートへ登録';
+      }
+    }
+  </script>
+</body>
+</html>
