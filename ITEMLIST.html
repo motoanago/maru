@@ -175,7 +175,7 @@
     <div class="header-bar">
       <h2>登録済みリスト</h2>
       <div class="header-controls">
-        <select id="filterSelect" class="filter-select" aria-label="B列フィルター" onchange="applyFilter()">
+        <select id="filterSelect" class="filter-select" aria-label="アイテム絞り込み" onchange="applyFilter()">
           <option value="ALL">ALL</option>
         </select>
         <button type="button" id="refreshBtn" class="refresh-btn" onclick="loadList()">更新</button>
@@ -193,10 +193,16 @@
 
     window.onload = loadList;
 
-    // スプレッドシートB列（2行目以下）に相当する値を取得
+    // スプレッドシートB列「アイテム」の値を取得
     function getColBValue(item) {
-      const val = item.text2 ?? item.colB ?? item.b ?? '';
-      return String(val).trim();
+      if (!item || typeof item !== 'object') return '';
+      const raw =
+        item.text1 ??
+        item.item ??
+        item.colB ??
+        item.b ??
+        '';
+      return String(raw).trim();
     }
 
     function parseSelectedDateToTimestamp(selectedDateStr, referenceTimestamp) {
@@ -238,11 +244,12 @@
       }
     }
 
+    // スプレッドシートB列「アイテム」の値からプルダウン選択肢を生成
     function updateFilterOptions(items) {
       const selectEl = document.getElementById('filterSelect');
       const previousSelection = selectEl.value;
 
-      const uniqueValues = Array.from(
+      const uniqueColBValues = Array.from(
         new Set(
           items
             .map(item => getColBValue(item))
@@ -252,14 +259,14 @@
 
       selectEl.innerHTML = '<option value="ALL">ALL</option>';
 
-      uniqueValues.forEach(val => {
+      uniqueColBValues.forEach(val => {
         const option = document.createElement('option');
         option.value = val;
         option.textContent = val;
         selectEl.appendChild(option);
       });
 
-      if (previousSelection === 'ALL' || uniqueValues.includes(previousSelection)) {
+      if (previousSelection === 'ALL' || uniqueColBValues.includes(previousSelection)) {
         selectEl.value = previousSelection;
       } else {
         selectEl.value = 'ALL';
@@ -267,12 +274,12 @@
     }
 
     function applyFilter() {
-      const selectedValue = document.getElementById('filterSelect').value;
-      const filteredItems = selectedValue === 'ALL'
+      const selectedColB = document.getElementById('filterSelect').value;
+      const filteredItems = selectedColB === 'ALL'
         ? allActiveItems
-        : allActiveItems.filter(item => getColBValue(item) === selectedValue);
+        : allActiveItems.filter(item => getColBValue(item) === selectedColB);
 
-      renderItems(filteredItems, selectedValue !== 'ALL');
+      renderItems(filteredItems, selectedColB !== 'ALL');
     }
 
     function renderItems(items, isFiltered = false) {
@@ -280,7 +287,7 @@
 
       if (!items || items.length === 0) {
         container.innerHTML = isFiltered
-          ? '<div class="empty-msg">選択した条件に一致するデータはありません。</div>'
+          ? '<div class="empty-msg">選択したアイテムに一致するデータはありません。</div>'
           : '<div class="empty-msg">表示できる登録データはありません。</div>';
         return;
       }
@@ -291,6 +298,7 @@
         const days = Math.floor(item.totalRemainingHours / 24);
         const hours = item.totalRemainingHours % 24;
         const countdownText = `残り ${days}日${hours}時間`;
+        const titleText = `${item.text1 || ''} / ${item.text2 || ''}`;
 
         const card = document.createElement('div');
         card.className = 'item-card';
@@ -298,7 +306,7 @@
         card.innerHTML = `
           <div class="item-row">
             <div class="item-meta">
-              <div class="item-title" title="${escapeHtml(item.text1)} / ${escapeHtml(item.text2)}">${escapeHtml(item.text1)} / ${escapeHtml(item.text2)}</div>
+              <div class="item-title" title="${escapeHtml(titleText)}">${escapeHtml(titleText)}</div>
               <div class="item-date">取得日時: ${escapeHtml(item.selectedDate)}</div>
             </div>
             <div class="right-actions">
@@ -364,7 +372,7 @@
     }
 
     async function deleteItem(id, btnElement) {
-      if (!confirm('このデータをスプレッドシートからも削除しますか？')) return;
+      if (!confirm('このデータを削除しますか？')) return;
 
       btnElement.disabled = true;
       btnElement.innerText = '削除中...';
