@@ -75,6 +75,12 @@
       margin-bottom: 10px;
       background: #ffffff;
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      transition: background-color 0.2s ease, opacity 0.2s ease, border-color 0.2s ease;
+    }
+    .item-card.is-pending {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      opacity: 0.72;
     }
     .item-row {
       display: flex;
@@ -121,6 +127,31 @@
       white-space: nowrap;
       font-size: 13px;
     }
+    .pending-badge {
+      font-weight: 700;
+      color: #475569;
+      background: #e2e8f0;
+      border: 1px solid #cbd5e1;
+      padding: 6px 10px;
+      border-radius: 6px;
+      white-space: nowrap;
+      font-size: 12.5px;
+    }
+    .restore-btn {
+      min-height: 38px;
+      background: #475569;
+      color: #ffffff;
+      border: none;
+      padding: 7px 11px;
+      border-radius: 6px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .restore-btn:hover { background: #334155; }
+    .restore-btn:disabled { background: #94a3b8; cursor: default; }
+
     .delete-btn {
       min-height: 38px;
       background: #dc3545;
@@ -166,6 +197,7 @@
       }
       .right-actions {
         margin-left: auto;
+        flex-wrap: wrap;
       }
     }
   </style>
@@ -188,12 +220,18 @@
   <script>
     const GAS_URL = 'https://script.google.com/macros/s/AKfycbwtKsj64AhL5ilrujtCl3MfAI6JIajIp2vUF7GInhJB38gepEt-f2EQEcqwOeJgcyZ4tQ/exec';
     const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000; // 5日間（120時間）
+    const PENDING_DELETE_MS = 10 * 60 * 1000; // 10分経過で自動削除
 
     let allActiveItems = [];
+    // id -> { expiresAt: number, timerId: number, deleting: boolean }
+    const pendingDeletes = new Map();
 
-    window.onload = loadList;
+    window.onload = () => {
+      loadList();
+      // 1秒ごとに10分カウントダウン表示を更新
+      setInterval(updatePendingCountdowns, 1000);
+    };
 
-    // スプレッドシートB列「アイテム」の値を取得
     function getColBValue(item) {
       if (!item || typeof item !== 'object') return '';
       const raw =
@@ -244,7 +282,6 @@
       }
     }
 
-    // スプレッドシートB列「アイテム」の値からプルダウン選択肢を生成
     function updateFilterOptions(items) {
       const selectEl = document.getElementById('filterSelect');
       const previousSelection = selectEl.value;
@@ -282,6 +319,24 @@
       renderItems(filteredItems, selectedColB !== 'ALL');
     }
 
+    function formatRemainingMinSec(remainingMs) {
+      const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
+      const min = Math.floor(totalSec / 60);
+      const sec = totalSec % 60;
+      return `${min}:${String(sec).padStart(2, '0')}後に削除`;
+    }
+
+    function updatePendingCountdowns() {
+      const now = Date.now();
+      pendingDeletes.forEach((entry, id) => {
+        if (entry.deleting) return;
+        const badgeEl = document.querySelector(`.item-card[data-id="${CSS.escape(String(id))}"] .pending-badge`);
+        if (badgeEl) {
+          badgeEl.textContent = formatRemainingMinSec(entry.expiresAt - now);
+        }
+      });
+    }
+
     function renderItems(items, isFiltered = false) {
       const container = document.getElementById('listContainer');
 
@@ -293,16 +348,33 @@
       }
 
       container.innerHTML = '';
+      const now = Date.now();
 
       items.forEach(item => {
+        const idStr = String(item.id);
+        const pendingEntry = pendingDeletes.get(idStr);
+        const isPending = Boolean(pendingEntry);
+
         const days = Math.floor(item.totalRemainingHours / 24);
         const hours = item.totalRemainingHours % 24;
         const countdownText = `残り ${days}日${hours}時間`;
         const titleText = `${item.text1 || ''} / ${item.text2 || ''}`;
 
         const card = document.createElement('div');
-        card.className = 'item-card';
-        card.dataset.id = item.id;
+        card.className = isPending ? 'item-card is-pending' : 'item-card';
+        card.dataset.id = idStr;
+
+        const actionsHtml = isPending
+          ? `
+            <span class="pending-badge">${formatRemainingMinSec(pendingEntry.expiresAt - now)}</span>
+            <button type="button" class="restore-btn" onclick="restoreItem('${escapeHtml(idStr)}')" ${pendingEntry.deleting ? 'disabled' : ''}>復旧</button>
+            <button type="button" class="delete-btn" onclick="confirmDeleteItem('${escapeHtml(idStr)}')" ${pendingEntry.deleting ? 'disabled' : ''}>${pendingEntry.deleting ? '削除中...' : '削除'}</button>
+          `
+          : `
+            <div class="countdown">${countdownText}</div>
+            <button type="button" class="delete-btn" onclick="enterPendingDelete('${escapeHtml(idStr)}')">削除</button>
+          `;
+
         card.innerHTML = `
           <div class="item-row">
             <div class="item-meta">
@@ -310,8 +382,7 @@
               <div class="item-date">取得日時: ${escapeHtml(item.selectedDate)}</div>
             </div>
             <div class="right-actions">
-              <div class="countdown">${countdownText}</div>
-              <button type="button" class="delete-btn" onclick="deleteItem('${escapeHtml(String(item.id))}', this)">削除</button>
+              ${actionsHtml}
             </div>
           </div>
         `;
@@ -356,6 +427,15 @@
           await purgeExpiredFromSheet(expiredIds);
         }
 
+        // 存在しなくなったIDの保留タイマーをクリーンアップ
+        const activeIdSet = new Set(activeItems.map(i => String(i.id)));
+        pendingDeletes.forEach((entry, key) => {
+          if (!activeIdSet.has(key)) {
+            clearTimeout(entry.timerId);
+            pendingDeletes.delete(key);
+          }
+        });
+
         activeItems.sort((a, b) => a.remainingMs - b.remainingMs);
         allActiveItems = activeItems;
 
@@ -371,11 +451,49 @@
       }
     }
 
-    async function deleteItem(id, btnElement) {
-      if (!confirm('このデータを削除しますか？')) return;
+    // 1回目：グレーアウトして「復旧」「削除」を表示し、10分タイマーを開始
+    function enterPendingDelete(id) {
+      const idStr = String(id);
+      if (pendingDeletes.has(idStr)) return;
 
-      btnElement.disabled = true;
-      btnElement.innerText = '削除中...';
+      const expiresAt = Date.now() + PENDING_DELETE_MS;
+      const timerId = setTimeout(() => {
+        executeDelete(idStr, { fromAutoExpire: true });
+      }, PENDING_DELETE_MS);
+
+      pendingDeletes.set(idStr, {
+        expiresAt,
+        timerId,
+        deleting: false
+      });
+
+      applyFilter();
+    }
+
+    // 「復旧」ボタン：保留を解除して元に戻す
+    function restoreItem(id) {
+      const idStr = String(id);
+      const entry = pendingDeletes.get(idStr);
+      if (!entry || entry.deleting) return;
+
+      clearTimeout(entry.timerId);
+      pendingDeletes.delete(idStr);
+      applyFilter();
+    }
+
+    // 「削除」ボタン（保留中から確定）：即時削除
+    function confirmDeleteItem(id) {
+      executeDelete(String(id), { fromAutoExpire: false });
+    }
+
+    async function executeDelete(idStr, { fromAutoExpire = false } = {}) {
+      const entry = pendingDeletes.get(idStr);
+      if (entry) {
+        if (entry.deleting) return;
+        clearTimeout(entry.timerId);
+        entry.deleting = true;
+        applyFilter();
+      }
 
       try {
         await fetch(GAS_URL, {
@@ -384,19 +502,32 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'delete',
-            id: id
+            id: idStr
           })
         });
 
-        allActiveItems = allActiveItems.filter(item => String(item.id) !== String(id));
+        pendingDeletes.delete(idStr);
+        allActiveItems = allActiveItems.filter(item => String(item.id) !== idStr);
         updateFilterOptions(allActiveItems);
         applyFilter();
 
       } catch (error) {
-        alert('削除に失敗しました。通信環境を確認してください。');
-        console.error(error);
-        btnElement.disabled = false;
-        btnElement.innerText = '削除';
+        console.error('削除に失敗:', error);
+        if (pendingDeletes.has(idStr)) {
+          const current = pendingDeletes.get(idStr);
+          current.deleting = false;
+          // 自動期限切れで失敗した場合は再試行できるよう少し余裕を持たせる
+          if (fromAutoExpire) {
+            current.expiresAt = Date.now() + 60 * 1000;
+            current.timerId = setTimeout(() => {
+              executeDelete(idStr, { fromAutoExpire: true });
+            }, 60 * 1000);
+          }
+          applyFilter();
+        }
+        if (!fromAutoExpire) {
+          alert('削除に失敗しました。通信環境を確認してください。');
+        }
       }
     }
 
