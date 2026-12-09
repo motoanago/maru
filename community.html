@@ -1,0 +1,1927 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+  <meta name="referrer" content="no-referrer" />
+  <title>コミュニティ広場 | みんなの日常・写真シェア</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --success: #059669;
+      --border: #e5e7eb;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 1.08rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #e0e7ff;
+      color: #1e40af;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-admin {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 18px auto 64px;
+      padding: 0 12px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    h1, h2, h3 {
+      margin-top: 0;
+      word-break: break-word;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 16px; /* iOS等での自動ズーム防止 */
+      font-family: inherit;
+      background: #fff;
+    }
+
+    input[type="text"]:focus,
+    input[type="password"]:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    textarea {
+      min-height: 96px;
+      resize: vertical;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease;
+      min-height: 40px;
+    }
+
+    button.btn-sm {
+      padding: 7px 12px;
+      font-size: 0.84rem;
+      min-height: 34px;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: #f3f4f6;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-liked {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #93c5fd;
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #fff;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .alert {
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 0.92rem;
+      word-break: break-word;
+    }
+
+    .alert-error {
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+    }
+
+    .alert-success {
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+
+    .category-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .cat-pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: #fff;
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+      white-space: nowrap;
+      min-height: 36px;
+    }
+
+    .cat-pill.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .post-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+
+    .post-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .author-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #dbeafe;
+      color: #1e40af;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .avatar-lg {
+      width: 72px;
+      height: 72px;
+      font-size: 1.5rem;
+    }
+
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .post-content {
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 10px 0 12px;
+    }
+
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 10px;
+      margin: 10px 0 14px;
+    }
+
+    .photo-thumb {
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      background: #f8fafc;
+    }
+
+    .preview-list {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .preview-img {
+      width: 90px;
+      height: 90px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .post-reactions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      border-top: 1px solid #f1f5f9;
+      padding-top: 10px;
+      margin-top: 10px;
+    }
+
+    .comments-box {
+      margin-top: 12px;
+      border-top: 1px dashed var(--border);
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .comment-item {
+      padding: 8px 10px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+    }
+
+    .reply-item {
+      margin-left: 14px;
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+    }
+
+    .comment-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      flex-wrap: wrap;
+    }
+
+    .comment-body {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .comment-form {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .comment-form input[type="text"] {
+      flex: 1;
+      min-width: 160px;
+      padding: 8px 10px;
+      font-size: 16px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .invite-box {
+      background: #f8fafc;
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+      padding: 12px;
+      word-break: break-all;
+      font-family: monospace;
+      font-size: 0.85rem;
+      margin-top: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 8px 6px;
+      text-align: left;
+      vertical-align: top;
+      word-break: break-word;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .lightbox img {
+      max-width: 95vw;
+      max-height: 86vh;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .lightbox-close {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      background: #ffffff;
+      color: #111827;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      z-index: 51;
+    }
+
+    @media (max-width: 600px) {
+      .topbar {
+        padding: 10px 12px;
+      }
+
+      .nav-actions button {
+        padding: 7px 10px;
+        font-size: 0.82rem;
+        min-height: 36px;
+      }
+
+      .card, .post-card {
+        padding: 14px;
+        border-radius: 10px;
+      }
+
+      .photo-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+
+      .photo-thumb {
+        height: 130px;
+      }
+
+      .reply-item {
+        margin-left: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>コミュニティ広場</span>
+      <span id="roleBadge" class="badge hidden"></span>
+    </div>
+    <div class="nav-actions">
+      <button id="btnOpenApplyTop" class="btn-secondary" type="button">コミュニティへの参加申請</button>
+      <button id="btnGoFeed" class="btn-secondary hidden" type="button">投稿一覧</button>
+      <button id="btnGoProfile" class="btn-secondary hidden" type="button">マイ設定</button>
+      <button id="btnGoAdmin" class="btn-secondary hidden" type="button">管理者画面</button>
+      <button id="btnLogout" class="btn-secondary hidden" type="button">ログアウト</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="globalMessage" class="alert hidden" role="alert"></div>
+
+    <!-- 1. 招待URLからの本登録パネル -->
+    <section id="inviteRegisterSection" class="card hidden">
+      <h2>招待からの会員登録</h2>
+      <p class="muted">招待された内容を確認し、ユーザーIDとパスワードを設定してください。</p>
+      <div id="inviteStatusInfo" class="alert alert-success">招待情報を確認中...</div>
+      <form id="inviteRegisterForm">
+        <div class="field">
+          <label for="inviteUsername">ユーザーID（2〜20文字／ひらがな・カタカナ・漢字・英数字OK／絵文字・空白NG）</label>
+          <input id="inviteUsername" type="text" maxlength="20" required />
+        </div>
+        <div class="field">
+          <label for="invitePassword">パスワード（6文字以上）</label>
+          <input id="invitePassword" type="password" minlength="6" required />
+        </div>
+        <div class="row-actions">
+          <button class="btn-primary" type="submit">登録してはじめる</button>
+          <button id="btnCancelInvite" class="btn-secondary" type="button">ログイン画面へ戻る</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 2. ログイン画面 -->
+    <section id="loginSection" class="card">
+      <h1>ログイン</h1>
+      <p class="muted">メールアドレスは不要です。ユーザーIDとパスワードを入力してください。</p>
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginUsername">ユーザーID</label>
+          <input id="loginUsername" type="text" autocomplete="username" placeholder="例：たろう / admin" required />
+        </div>
+        <div class="field">
+          <label for="loginPassword">パスワード</label>
+          <input id="loginPassword" type="password" autocomplete="current-password" placeholder="パスワードを入力" required />
+        </div>
+        <div class="row-actions">
+          <button class="btn-primary" type="submit">ログイン</button>
+          <button id="btnOpenApplyCard" class="btn-secondary" type="button">コミュニティへの参加申請</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 3. 参加申請フォーム -->
+    <section id="applySection" class="card hidden">
+      <h2>コミュニティへの参加申請</h2>
+      <p class="muted">希望するユーザー名と参加希望コメントを入力してください。管理者が承認後、登録URLが発行されます。</p>
+      <div id="applyResultBox" class="alert alert-success hidden"></div>
+      <form id="applyForm">
+        <div class="field">
+          <label for="applyUsername">希望ユーザー名（2〜20文字／ひらがな・カタカナ・漢字・英数字OK／絵文字・空白NG）</label>
+          <input id="applyUsername" type="text" maxlength="20" required />
+        </div>
+        <div class="field">
+          <label for="applyMessage">参加希望コメント</label>
+          <textarea id="applyMessage" maxlength="500" placeholder="自己紹介や参加希望の理由などをご記入ください"></textarea>
+        </div>
+        <div class="row-actions">
+          <button class="btn-primary" type="submit">参加申請を送る</button>
+          <button id="btnCloseApply" class="btn-secondary" type="button">戻る</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 4. コミュニティトップ画面 -->
+    <section id="feedSection" class="hidden">
+      <div class="card">
+        <div class="post-header">
+          <div>
+            <h2>新しい投稿</h2>
+            <div id="welcomeText" class="muted"></div>
+          </div>
+        </div>
+        <form id="createPostForm">
+          <div class="field">
+            <label for="postCategory">カテゴリ</label>
+            <select id="postCategory">
+              <option value="日常">日常</option>
+              <option value="写真">写真</option>
+              <option value="グルメ">グルメ</option>
+              <option value="お出かけ">お出かけ</option>
+              <option value="お知らせ">お知らせ</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="postContent">投稿内容（最大2000文字）</label>
+            <textarea id="postContent" maxlength="2000" placeholder="いまの出来事や写真の説明を書いてみましょう"></textarea>
+          </div>
+          <div class="field">
+            <label for="postImages">写真を選択（最大6枚・1枚あたり5MB以下推奨）</label>
+            <input id="postImages" type="file" accept="image/*" multiple />
+            <div id="imagePreviewList" class="preview-list"></div>
+          </div>
+          <div class="row-actions">
+            <button id="btnSubmitPost" class="btn-primary" type="submit">投稿する</button>
+            <button id="btnClearImages" class="btn-secondary" type="button">写真をクリア</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card" style="padding-bottom: 12px;">
+        <div class="post-header" style="margin-bottom: 6px;">
+          <h2 style="margin-bottom: 0;">みんなの投稿</h2>
+          <button id="btnRefreshPosts" class="btn-secondary btn-sm" type="button">最新の投稿を更新</button>
+        </div>
+        <div class="category-bar" id="categoryBar">
+          <button class="cat-pill active" data-category="すべて" type="button">すべて（新着順）</button>
+          <button class="cat-pill" data-category="日常" type="button">日常</button>
+          <button class="cat-pill" data-category="写真" type="button">写真</button>
+          <button class="cat-pill" data-category="グルメ" type="button">グルメ</button>
+          <button class="cat-pill" data-category="お出かけ" type="button">お出かけ</button>
+          <button class="cat-pill" data-category="お知らせ" type="button">お知らせ</button>
+        </div>
+      </div>
+
+      <div id="postsList"></div>
+    </section>
+
+    <!-- 5. マイ設定画面 -->
+    <section id="profileSection" class="card hidden">
+      <h2>マイ設定</h2>
+
+      <div class="field">
+        <label>プロフィールアイコン（5MB以下の画像）</label>
+        <div class="author-box" style="margin-bottom: 10px;">
+          <div id="profileAvatarPreview" class="avatar avatar-lg">?</div>
+          <div class="muted">投稿一覧の自分の名前の横に表示されるアイコンです。</div>
+        </div>
+        <input id="avatarFileInput" type="file" accept="image/*" style="max-width: 360px;" />
+        <div class="row-actions" style="margin-top: 10px;">
+          <button id="btnSaveAvatar" class="btn-primary btn-sm" type="button">アイコンを保存</button>
+          <button id="btnResetAvatar" class="btn-secondary btn-sm" type="button">初期文字アイコンに戻す</button>
+        </div>
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:20px 0;" />
+
+      <form id="changeUsernameForm" class="field">
+        <label for="newUsernameInput">ユーザーIDの変更（2〜20文字／ひらがな・カタカナ・漢字・英数字OK／絵文字・空白NG）</label>
+        <div class="row-actions">
+          <input id="newUsernameInput" type="text" maxlength="20" style="max-width: 320px;" required />
+          <button class="btn-primary" type="submit">IDを変更する</button>
+        </div>
+      </form>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:20px 0;" />
+
+      <form id="changePasswordForm">
+        <h3>パスワード変更</h3>
+        <div class="field">
+          <label for="oldPasswordInput">現在のパスワード</label>
+          <input id="oldPasswordInput" type="password" required />
+        </div>
+        <div class="field">
+          <label for="newPasswordInput">新しいパスワード（6文字以上）</label>
+          <input id="newPasswordInput" type="password" minlength="6" required />
+        </div>
+        <button class="btn-primary" type="submit">パスワードを変更する</button>
+      </form>
+    </section>
+
+    <!-- 6. 管理者専用画面 -->
+    <section id="adminSection" class="card hidden">
+      <h2>管理者専用画面</h2>
+      <div class="tabs">
+        <button class="cat-pill active" data-admin-tab="invite" type="button">招待URL発行</button>
+        <button class="cat-pill" data-admin-tab="applications" type="button">参加申請一覧</button>
+        <button class="cat-pill" data-admin-tab="members" type="button">会員管理</button>
+      </div>
+
+      <div id="adminTabInvite">
+        <h3>招待URLの発行（1回限り・有効期限付き）</h3>
+        <form id="createInviteForm">
+          <div class="field">
+            <label for="inviteTargetName">招待する人の名前（登録画面の初期入力値・本人が変更可能）</label>
+            <input id="inviteTargetName" type="text" maxlength="20" placeholder="例：はなこ" required />
+          </div>
+          <div class="field">
+            <label for="inviteExpiresDays">有効期限（日数）</label>
+            <select id="inviteExpiresDays">
+              <option value="1">1日</option>
+              <option value="3">3日</option>
+              <option value="7" selected>7日</option>
+              <option value="14">14日</option>
+              <option value="30">30日</option>
+            </select>
+          </div>
+          <button class="btn-primary" type="submit">招待URLを発行する</button>
+        </form>
+        <div id="generatedInviteArea" class="hidden" style="margin-top:14px;">
+          <strong>発行された招待URL（LINEなどで本人に送付してください）：</strong>
+          <div id="generatedInviteUrl" class="invite-box"></div>
+          <div class="row-actions" style="margin-top:8px;">
+            <button id="btnCopyInviteUrl" class="btn-secondary" type="button">URLをコピー</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="adminTabApplications" class="hidden">
+        <h3>参加申請の確認・承認／却下</h3>
+        <div class="row-actions" style="margin-bottom:10px;">
+          <button id="btnReloadApplications" class="btn-secondary" type="button">一覧を更新</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>申請日時</th>
+                <th>希望ユーザー名</th>
+                <th>コメント</th>
+                <th>状態</th>
+                <th>操作・登録URL</th>
+              </tr>
+            </thead>
+            <tbody id="applicationsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="adminTabMembers" class="hidden">
+        <h3>会員一覧（利用停止・削除・パスワード再設定）</h3>
+        <div class="row-actions" style="margin-bottom:10px;">
+          <button id="btnReloadMembers" class="btn-secondary" type="button">会員一覧を更新</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ユーザーID</th>
+                <th>権限</th>
+                <th>状態</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="membersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="lightbox" class="lightbox hidden" onclick="closeLightbox(event)">
+    <button class="lightbox-close" type="button" onclick="closeLightbox(event)">閉じる ✕</button>
+    <img id="lightboxImg" src="" alt="拡大写真" />
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://plujsffuytkuimrxnsqs.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_arZNG-fpTYfJhjV4PD38rw__X77KwOn";
+    const STORAGE_BUCKET = "community-images";
+    const SESSION_STORAGE_KEY = "community_site_session_token";
+
+    // ひらがな・カタカナ・漢字・英数字・一部記号（_-・）を許可し、空白や絵文字を除外
+    const USERNAME_REGEX = /^[ぁ-んァ-ヶー一-龠々A-Za-z0-9_-]{2,20}$/;
+
+    let currentUser = null;
+    let currentCategory = "すべて";
+    let pendingInviteToken = null;
+    let selectedFiles = [];
+    let selectedAvatarFile = null;
+    let previewAvatarObjectUrl = null;
+
+    const els = {
+      globalMessage: document.getElementById("globalMessage"),
+      roleBadge: document.getElementById("roleBadge"),
+      btnOpenApplyTop: document.getElementById("btnOpenApplyTop"),
+      btnGoFeed: document.getElementById("btnGoFeed"),
+      btnGoProfile: document.getElementById("btnGoProfile"),
+      btnGoAdmin: document.getElementById("btnGoAdmin"),
+      btnLogout: document.getElementById("btnLogout"),
+
+      inviteRegisterSection: document.getElementById("inviteRegisterSection"),
+      inviteStatusInfo: document.getElementById("inviteStatusInfo"),
+      inviteRegisterForm: document.getElementById("inviteRegisterForm"),
+      inviteUsername: document.getElementById("inviteUsername"),
+      invitePassword: document.getElementById("invitePassword"),
+      btnCancelInvite: document.getElementById("btnCancelInvite"),
+
+      loginSection: document.getElementById("loginSection"),
+      loginForm: document.getElementById("loginForm"),
+      loginUsername: document.getElementById("loginUsername"),
+      loginPassword: document.getElementById("loginPassword"),
+      btnOpenApplyCard: document.getElementById("btnOpenApplyCard"),
+
+      applySection: document.getElementById("applySection"),
+      applyForm: document.getElementById("applyForm"),
+      applyUsername: document.getElementById("applyUsername"),
+      applyMessage: document.getElementById("applyMessage"),
+      applyResultBox: document.getElementById("applyResultBox"),
+      btnCloseApply: document.getElementById("btnCloseApply"),
+
+      feedSection: document.getElementById("feedSection"),
+      welcomeText: document.getElementById("welcomeText"),
+      createPostForm: document.getElementById("createPostForm"),
+      postCategory: document.getElementById("postCategory"),
+      postContent: document.getElementById("postContent"),
+      postImages: document.getElementById("postImages"),
+      imagePreviewList: document.getElementById("imagePreviewList"),
+      btnSubmitPost: document.getElementById("btnSubmitPost"),
+      btnClearImages: document.getElementById("btnClearImages"),
+      btnRefreshPosts: document.getElementById("btnRefreshPosts"),
+      categoryBar: document.getElementById("categoryBar"),
+      postsList: document.getElementById("postsList"),
+
+      profileSection: document.getElementById("profileSection"),
+      profileAvatarPreview: document.getElementById("profileAvatarPreview"),
+      avatarFileInput: document.getElementById("avatarFileInput"),
+      btnSaveAvatar: document.getElementById("btnSaveAvatar"),
+      btnResetAvatar: document.getElementById("btnResetAvatar"),
+      changeUsernameForm: document.getElementById("changeUsernameForm"),
+      newUsernameInput: document.getElementById("newUsernameInput"),
+      changePasswordForm: document.getElementById("changePasswordForm"),
+      oldPasswordInput: document.getElementById("oldPasswordInput"),
+      newPasswordInput: document.getElementById("newPasswordInput"),
+
+      adminSection: document.getElementById("adminSection"),
+      createInviteForm: document.getElementById("createInviteForm"),
+      inviteTargetName: document.getElementById("inviteTargetName"),
+      inviteExpiresDays: document.getElementById("inviteExpiresDays"),
+      generatedInviteArea: document.getElementById("generatedInviteArea"),
+      generatedInviteUrl: document.getElementById("generatedInviteUrl"),
+      btnCopyInviteUrl: document.getElementById("btnCopyInviteUrl"),
+      btnReloadApplications: document.getElementById("btnReloadApplications"),
+      applicationsTableBody: document.getElementById("applicationsTableBody"),
+      btnReloadMembers: document.getElementById("btnReloadMembers"),
+      membersTableBody: document.getElementById("membersTableBody"),
+
+      lightbox: document.getElementById("lightbox"),
+      lightboxImg: document.getElementById("lightboxImg")
+    };
+
+    function showMessage(text, type = "error") {
+      els.globalMessage.textContent = text;
+      els.globalMessage.className = `alert ${type === "success" ? "alert-success" : "alert-error"}`;
+      els.globalMessage.classList.remove("hidden");
+      els.globalMessage.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function clearMessage() {
+      els.globalMessage.classList.add("hidden");
+      els.globalMessage.textContent = "";
+    }
+
+    function validateUsername(name) {
+      const cleaned = String(name || "").trim();
+      if (!USERNAME_REGEX.test(cleaned)) {
+        return "ユーザーIDは2〜20文字のひらがな・カタカナ・漢字・英数字（絵文字・空白不可）で入力してください。";
+      }
+      return null;
+    }
+
+    function getSessionToken() {
+      return sessionStorage.getItem(SESSION_STORAGE_KEY) || "";
+    }
+
+    function setSessionToken(token) {
+      if (token) {
+        sessionStorage.setItem(SESSION_STORAGE_KEY, token);
+      } else {
+        sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+    }
+
+    async function callRpc(fnName, params = {}) {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_PUBLISHABLE_KEY,
+          "Authorization": `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
+        },
+        body: JSON.stringify(params)
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`通信エラー (${res.status}): ${errText}`);
+      }
+      return await res.json();
+    }
+
+    function hideAllSections() {
+      els.inviteRegisterSection.classList.add("hidden");
+      els.loginSection.classList.add("hidden");
+      els.applySection.classList.add("hidden");
+      els.feedSection.classList.add("hidden");
+      els.profileSection.classList.add("hidden");
+      els.adminSection.classList.add("hidden");
+    }
+
+    function updateHeader() {
+      if (!currentUser) {
+        els.roleBadge.classList.add("hidden");
+        els.btnGoFeed.classList.add("hidden");
+        els.btnGoProfile.classList.add("hidden");
+        els.btnGoAdmin.classList.add("hidden");
+        els.btnLogout.classList.add("hidden");
+        els.btnOpenApplyTop.classList.remove("hidden");
+        return;
+      }
+
+      els.btnOpenApplyTop.classList.add("hidden");
+      els.btnGoFeed.classList.remove("hidden");
+      els.btnGoProfile.classList.remove("hidden");
+      els.btnLogout.classList.remove("hidden");
+
+      els.roleBadge.classList.remove("hidden");
+      if (currentUser.role === "admin") {
+        els.roleBadge.textContent = "管理者";
+        els.roleBadge.className = "badge badge-admin";
+        els.btnGoAdmin.classList.remove("hidden");
+      } else {
+        els.roleBadge.textContent = "一般会員";
+        els.roleBadge.className = "badge";
+        els.btnGoAdmin.classList.add("hidden");
+      }
+    }
+
+    function renderAvatarElement(containerEl, username, avatarUrl) {
+      const initial = (username || "?").slice(0, 1);
+      if (avatarUrl) {
+        containerEl.innerHTML = `<img src="${escapeAttr(avatarUrl)}" alt="${escapeAttr(username || "アイコン")}" />`;
+      } else {
+        containerEl.textContent = initial;
+      }
+    }
+
+    function refreshProfileAvatarPreview() {
+      if (!currentUser) return;
+      const src = previewAvatarObjectUrl || currentUser.avatar_url || "";
+      renderAvatarElement(els.profileAvatarPreview, currentUser.username, src);
+    }
+
+    async function showView(viewName) {
+      clearMessage();
+      hideAllSections();
+      updateHeader();
+
+      if (viewName === "invite") {
+        els.inviteRegisterSection.classList.remove("hidden");
+      } else if (viewName === "apply") {
+        els.applySection.classList.remove("hidden");
+      } else if (viewName === "feed" && currentUser) {
+        els.feedSection.classList.remove("hidden");
+        els.welcomeText.textContent = `${currentUser.username} さんとしてログイン中`;
+        await loadPosts();
+      } else if (viewName === "profile" && currentUser) {
+        els.profileSection.classList.remove("hidden");
+        els.newUsernameInput.value = currentUser.username;
+        selectedAvatarFile = null;
+        if (previewAvatarObjectUrl) {
+          URL.revokeObjectURL(previewAvatarObjectUrl);
+          previewAvatarObjectUrl = null;
+        }
+        els.avatarFileInput.value = "";
+        refreshProfileAvatarPreview();
+      } else if (viewName === "admin" && currentUser && currentUser.role === "admin") {
+        els.adminSection.classList.remove("hidden");
+        await loadApplications();
+        await loadMembers();
+      } else {
+        els.loginSection.classList.remove("hidden");
+      }
+    }
+
+    // アイコンファイル選択
+    els.avatarFileInput.addEventListener("change", (e) => {
+      const file = (e.target.files && e.target.files[0]) || null;
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        showMessage("画像ファイルを選択してください。");
+        els.avatarFileInput.value = "";
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        showMessage("アイコン画像は5MB以下のファイルを選択してください。");
+        els.avatarFileInput.value = "";
+        return;
+      }
+      selectedAvatarFile = file;
+      if (previewAvatarObjectUrl) {
+        URL.revokeObjectURL(previewAvatarObjectUrl);
+      }
+      previewAvatarObjectUrl = URL.createObjectURL(file);
+      refreshProfileAvatarPreview();
+    });
+
+    // アイコン保存
+    els.btnSaveAvatar.addEventListener("click", async () => {
+      if (!selectedAvatarFile) {
+        showMessage("先にアイコン画像ファイルを選択してください。");
+        return;
+      }
+      clearMessage();
+      els.btnSaveAvatar.disabled = true;
+      try {
+        const urls = await uploadImagesToStorage([selectedAvatarFile], "avatars");
+        const avatarUrl = urls[0];
+        const res = await callRpc("update_avatar", {
+          p_token: getSessionToken(),
+          p_avatar_url: avatarUrl
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "アイコンの保存に失敗しました。");
+          return;
+        }
+        currentUser.avatar_url = res.avatar_url;
+        selectedAvatarFile = null;
+        if (previewAvatarObjectUrl) {
+          URL.revokeObjectURL(previewAvatarObjectUrl);
+          previewAvatarObjectUrl = null;
+        }
+        els.avatarFileInput.value = "";
+        refreshProfileAvatarPreview();
+        showMessage("プロフィールアイコンを保存しました！", "success");
+      } catch (err) {
+        showMessage(err.message);
+      } finally {
+        els.btnSaveAvatar.disabled = false;
+      }
+    });
+
+    // 初期文字アイコンに戻す
+    els.btnResetAvatar.addEventListener("click", async () => {
+      clearMessage();
+      els.btnResetAvatar.disabled = true;
+      try {
+        const res = await callRpc("update_avatar", {
+          p_token: getSessionToken(),
+          p_avatar_url: null
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "アイコンのリセットに失敗しました。");
+          return;
+        }
+        currentUser.avatar_url = null;
+        selectedAvatarFile = null;
+        if (previewAvatarObjectUrl) {
+          URL.revokeObjectURL(previewAvatarObjectUrl);
+          previewAvatarObjectUrl = null;
+        }
+        els.avatarFileInput.value = "";
+        refreshProfileAvatarPreview();
+        showMessage("初期文字アイコンに戻しました。", "success");
+      } catch (err) {
+        showMessage(err.message);
+      } finally {
+        els.btnResetAvatar.disabled = false;
+      }
+    });
+
+    // 投稿写真プレビュー
+    function renderPreviews() {
+      els.imagePreviewList.innerHTML = "";
+      for (const file of selectedFiles) {
+        const img = document.createElement("img");
+        img.className = "preview-img";
+        img.src = URL.createObjectURL(file);
+        img.alt = file.name;
+        els.imagePreviewList.appendChild(img);
+      }
+    }
+
+    els.postImages.addEventListener("change", (e) => {
+      const files = Array.from(e.target.files || []);
+      const validFiles = [];
+      for (const f of files) {
+        if (!f.type.startsWith("image/")) {
+          showMessage(`「${f.name}」は画像ファイルではありません。`);
+          continue;
+        }
+        if (f.size > 5 * 1024 * 1024) {
+          showMessage(`「${f.name}」は5MBを超えています（5MB以下の画像を選択してください）。`);
+          continue;
+        }
+        validFiles.push(f);
+      }
+      if (files.length > 6) {
+        showMessage("一度に選択できる写真は最大6枚までです。先頭6枚を選択しました。");
+      }
+      selectedFiles = validFiles.slice(0, 6);
+      renderPreviews();
+    });
+
+    els.btnClearImages.addEventListener("click", () => {
+      selectedFiles = [];
+      els.postImages.value = "";
+      renderPreviews();
+    });
+
+    // Supabase Storage へ画像アップロード
+    async function uploadImagesToStorage(files, folder = "posts") {
+      const urls = [];
+      for (const file of files) {
+        const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+        const fileName = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 10)}.${ext}`;
+        const uploadRes = await fetch(`${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${fileName}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": file.type || "application/octet-stream",
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Authorization": `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+            "x-upsert": "true"
+          },
+          body: file
+        });
+        if (!uploadRes.ok) {
+          const errText = await uploadRes.text();
+          throw new Error(`画像アップロードに失敗しました: ${errText}`);
+        }
+        urls.push(`${SUPABASE_URL}/storage/v1/object/public/${STORAGE_BUCKET}/${fileName}`);
+      }
+      return urls;
+    }
+
+    // 新規投稿送信
+    els.createPostForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearMessage();
+      els.btnSubmitPost.disabled = true;
+      try {
+        let imageUrls = [];
+        if (selectedFiles.length > 0) {
+          imageUrls = await uploadImagesToStorage(selectedFiles, "posts");
+        }
+        const res = await callRpc("create_post", {
+          p_token: getSessionToken(),
+          p_content: els.postContent.value,
+          p_category: els.postCategory.value,
+          p_image_urls: imageUrls
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "投稿に失敗しました。");
+          return;
+        }
+        els.postContent.value = "";
+        selectedFiles = [];
+        els.postImages.value = "";
+        renderPreviews();
+        showMessage("投稿を公開しました！", "success");
+        await loadPosts();
+      } catch (err) {
+        showMessage(err.message);
+      } finally {
+        els.btnSubmitPost.disabled = false;
+      }
+    });
+
+    // 投稿一覧読み込み
+    async function loadPosts() {
+      try {
+        const res = await callRpc("get_posts", {
+          p_token: getSessionToken(),
+          p_category: currentCategory
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "投稿一覧の取得に失敗しました。");
+          return;
+        }
+        renderPosts(res.posts || []);
+      } catch (err) {
+        showMessage(err.message);
+      }
+    }
+
+    function renderCommentsHtml(postId, comments) {
+      const list = Array.isArray(comments) ? comments : [];
+      const topComments = list.filter((c) => !c.parent_id);
+      const repliesByParent = new Map();
+
+      for (const c of list) {
+        if (c.parent_id) {
+          if (!repliesByParent.has(c.parent_id)) {
+            repliesByParent.set(c.parent_id, []);
+          }
+          repliesByParent.get(c.parent_id).push(c);
+        }
+      }
+
+      const renderSingleComment = (c, isReply = false) => {
+        const cDate = new Date(c.created_at).toLocaleString("ja-JP");
+        const canDel = currentUser && (currentUser.id === c.user_id || currentUser.role === "admin");
+        const cAdminTag = c.role === "admin" ? `<span class="badge badge-admin">管理者</span>` : "";
+        const delCommentBtn = canDel
+          ? `<button class="btn-danger btn-sm" type="button" onclick="handleDeleteComment('${c.id}')">削除</button>`
+          : "";
+        const replyBtn = !isReply
+          ? `<button class="btn-secondary btn-sm" type="button" onclick="toggleReplyForm('${c.id}')">返信</button>`
+          : "";
+
+        const childReplies = !isReply ? (repliesByParent.get(c.id) || []) : [];
+        const repliesHtml = childReplies.map((r) => renderSingleComment(r, true)).join("");
+
+        return `
+          <div class="comment-item ${isReply ? "reply-item" : ""}">
+            <div class="comment-meta">
+              <div>
+                <strong>${escapeHtml(c.username)}</strong> ${cAdminTag}
+                <span style="margin-left:6px;">${escapeHtml(cDate)}</span>
+              </div>
+              <div class="row-actions" style="gap:6px;">
+                ${replyBtn}
+                ${delCommentBtn}
+              </div>
+            </div>
+            <div class="comment-body">${escapeHtml(c.content)}</div>
+            ${!isReply ? `
+              <div id="reply-box-${c.id}" class="hidden" style="margin-top:8px;">
+                <div class="comment-form">
+                  <input id="reply-input-${c.id}" type="text" maxlength="1000" placeholder="${escapeAttr(c.username)} さんへ返信..." />
+                  <button class="btn-primary btn-sm" type="button" onclick="handleCreateComment('${postId}', '${c.id}')">返信する</button>
+                </div>
+              </div>
+            ` : ""}
+          </div>
+          ${repliesHtml}
+        `;
+      };
+
+      const itemsHtml = topComments.length
+        ? topComments.map((c) => renderSingleComment(c, false)).join("")
+        : `<div class="muted" style="margin-bottom:6px;">まだコメントはありません。</div>`;
+
+      return `
+        <div class="comments-box">
+          <div style="font-weight:700; font-size:0.9rem; margin-bottom:6px;">コメント（${list.length}件）</div>
+          ${itemsHtml}
+          <div class="comment-form">
+            <input id="comment-input-${postId}" type="text" maxlength="1000" placeholder="コメントを書く..." />
+            <button class="btn-primary btn-sm" type="button" onclick="handleCreateComment('${postId}', null)">コメント送信</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPosts(posts) {
+      els.postsList.innerHTML = "";
+      if (!posts.length) {
+        els.postsList.innerHTML = `<div class="card"><p class="muted" style="margin:0;">まだ投稿がありません。最初の投稿をしてみましょう！</p></div>`;
+        return;
+      }
+
+      for (const p of posts) {
+        const card = document.createElement("article");
+        card.className = "post-card";
+        card.id = `post-${p.id}`;
+
+        const initial = (p.username || "?").slice(0, 1);
+        const avatarInner = p.avatar_url
+          ? `<img src="${escapeAttr(p.avatar_url)}" alt="${escapeAttr(p.username || "アイコン")}" />`
+          : escapeHtml(initial);
+
+        const createdDate = new Date(p.created_at).toLocaleString("ja-JP");
+        const isOwner = currentUser && currentUser.id === p.user_id;
+        const isAdmin = currentUser && currentUser.role === "admin";
+
+        const imgs = Array.isArray(p.image_urls) ? p.image_urls : [];
+        const photoHtml = imgs.length
+          ? `<div class="photo-grid">${imgs.map((url) => `<img class="photo-thumb" src="${escapeAttr(url)}" alt="投稿写真" onclick="openLightbox('${escapeJs(url)}')" />`).join("")}</div>`
+          : "";
+
+        const adminTag = p.role === "admin" ? `<span class="badge badge-admin">管理者</span>` : "";
+        const likeBtnClass = p.liked_by_me ? "btn-liked btn-sm" : "btn-secondary btn-sm";
+        const likeLabel = `${p.liked_by_me ? "♥ いいね済み" : "♡ いいね"} (${p.like_count ?? 0})`;
+
+        const editBtn = isOwner
+          ? `<button class="btn-secondary btn-sm" type="button" onclick="toggleEditPost('${p.id}')">編集</button>`
+          : "";
+        const delBtn = (isOwner || isAdmin)
+          ? `<button class="btn-danger btn-sm" type="button" onclick="handleDeletePost('${p.id}')">削除</button>`
+          : "";
+
+        card.innerHTML = `
+          <div class="post-header">
+            <div class="author-box">
+              <div class="avatar">${avatarInner}</div>
+              <div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <strong>${escapeHtml(p.username)}</strong>
+                  ${adminTag}
+                </div>
+                <div class="muted">${escapeHtml(createdDate)}</div>
+              </div>
+            </div>
+            <span class="badge">${escapeHtml(p.category || "日常")}</span>
+          </div>
+          <div id="post-view-${p.id}">
+            ${p.content ? `<div class="post-content">${escapeHtml(p.content)}</div>` : ""}
+            ${photoHtml}
+          </div>
+          <div id="post-edit-${p.id}" class="hidden" style="margin-top:10px;">
+            <div class="field">
+              <label>カテゴリ</label>
+              <select id="edit-cat-${p.id}">
+                <option value="日常" ${p.category === "日常" ? "selected" : ""}>日常</option>
+                <option value="写真" ${p.category === "写真" ? "selected" : ""}>写真</option>
+                <option value="グルメ" ${p.category === "グルメ" ? "selected" : ""}>グルメ</option>
+                <option value="お出かけ" ${p.category === "お出かけ" ? "selected" : ""}>お出かけ</option>
+                <option value="お知らせ" ${p.category === "お知らせ" ? "selected" : ""}>お知らせ</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>本文</label>
+              <textarea id="edit-content-${p.id}">${escapeHtml(p.content || "")}</textarea>
+            </div>
+            <div class="row-actions">
+              <button class="btn-primary btn-sm" type="button" onclick="saveEditPost('${p.id}')">保存する</button>
+              <button class="btn-secondary btn-sm" type="button" onclick="toggleEditPost('${p.id}', false)">キャンセル</button>
+            </div>
+          </div>
+          <div class="post-reactions">
+            <button class="${likeBtnClass}" type="button" onclick="handleToggleLike('${p.id}')">${escapeHtml(likeLabel)}</button>
+            <div class="row-actions">${editBtn}${delBtn}</div>
+          </div>
+          ${renderCommentsHtml(p.id, p.comments)}
+        `;
+        els.postsList.appendChild(card);
+      }
+    }
+
+    window.handleToggleLike = async function (postId) {
+      clearMessage();
+      try {
+        const res = await callRpc("toggle_like", {
+          p_token: getSessionToken(),
+          p_post_id: postId
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "いいね処理に失敗しました。");
+          return;
+        }
+        await loadPosts();
+      } catch (err) {
+        showMessage(err.message);
+      }
+    };
+
+    window.toggleReplyForm = function (commentId) {
+      const box = document.getElementById(`reply-box-${commentId}`);
+      if (!box) return;
+      box.classList.toggle("hidden");
+      const input = document.getElementById(`reply-input-${commentId}`);
+      if (!box.classList.contains("hidden") && input) {
+        input.focus();
+      }
+    };
+
+    window.handleCreateComment = async function (postId, parentId = null) {
+      clearMessage();
+      const inputEl = parentId
+        ? document.getElementById(`reply-input-${parentId}`)
+        : document.getElementById(`comment-input-${postId}`);
+      const content = inputEl ? inputEl.value : "";
+      try {
+        const res = await callRpc("create_comment", {
+          p_token: getSessionToken(),
+          p_post_id: postId,
+          p_content: content,
+          p_parent_id: parentId
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "コメントの投稿に失敗しました。");
+          return;
+        }
+        if (inputEl) inputEl.value = "";
+        await loadPosts();
+      } catch (err) {
+        showMessage(err.message);
+      }
+    };
+
+    window.handleDeleteComment = async function (commentId) {
+      if (!confirm("このコメントを削除しますか？")) return;
+      clearMessage();
+      try {
+        const res = await callRpc("delete_comment", {
+          p_token: getSessionToken(),
+          p_comment_id: commentId
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "コメントの削除に失敗しました。");
+          return;
+        }
+        await loadPosts();
+      } catch (err) {
+        showMessage(err.message);
+      }
+    };
+
+    window.toggleEditPost = function (postId, forceShow = null) {
+      const viewEl = document.getElementById(`post-view-${postId}`);
+      const editEl = document.getElementById(`post-edit-${postId}`);
+      if (!viewEl || !editEl) return;
+      const shouldShow = forceShow === null ? editEl.classList.contains("hidden") : forceShow;
+      editEl.classList.toggle("hidden", !shouldShow);
+      viewEl.classList.toggle("hidden", shouldShow);
+    };
+
+    window.saveEditPost = async function (postId) {
+      clearMessage();
+      const catEl = document.getElementById(`edit-cat-${postId}`);
+      const contentEl = document.getElementById(`edit-content-${postId}`);
+      try {
+        const res = await callRpc("update_post", {
+          p_token: getSessionToken(),
+          p_post_id: postId,
+          p_category: catEl ? catEl.value : "日常",
+          p_content: contentEl ? contentEl.value : ""
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "投稿の更新に失敗しました。");
+          return;
+        }
+        showMessage("投稿を更新しました。", "success");
+        await loadPosts();
+      } catch (err) {
+        showMessage(err.message);
+      }
+    };
+
+    window.handleDeletePost = async function (postId) {
+      if (!confirm("この投稿を削除しますか？")) return;
+      clearMessage();
+      try {
+        const res = await callRpc("delete_post", {
+          p_token: getSessionToken(),
+          p_post_id: postId
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "投稿の削除に失敗しました。");
+          return;
+        }
+        showMessage("投稿を削除しました。", "success");
+        await loadPosts();
+      } catch (err) {
+        showMessage(err.message);
+      }
+    };
+
+    window.openLightbox = function (url) {
+      els.lightboxImg.src = url;
+      els.lightbox.classList.remove("hidden");
+    };
+
+    window.closeLightbox = function (event) {
+      if (event && event.target !== els.lightbox && !event.target.classList.contains("lightbox-close")) return;
+      els.lightbox.classList.add("hidden");
+      els.lightboxImg.src = "";
+    };
+
+    // 招待URLチェック
+    async function checkInviteParam() {
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get("invite");
+      if (!token) return false;
+
+      pendingInviteToken = token;
+      await showView("invite");
+      try {
+        const info = await callRpc("get_invitation_info", { p_token: token });
+        if (!info || !info.ok) {
+          els.inviteStatusInfo.className = "alert alert-error";
+          els.inviteStatusInfo.textContent = info?.error || "この招待URLは利用できません。";
+          els.inviteRegisterForm.classList.add("hidden");
+        } else {
+          els.inviteStatusInfo.className = "alert alert-success";
+          els.inviteStatusInfo.textContent = `招待が確認されました。初期ユーザー名「${info.assigned_username}」が入力されています（必要に応じて変更可能です）。`;
+          els.inviteUsername.value = info.assigned_username;
+          els.inviteRegisterForm.classList.remove("hidden");
+        }
+      } catch (e) {
+        els.inviteStatusInfo.className = "alert alert-error";
+        els.inviteStatusInfo.textContent = "招待情報の確認中にエラーが発生しました。";
+      }
+      return true;
+    }
+
+    // セッション復元
+    async function restoreSession() {
+      const token = getSessionToken();
+      if (!token) {
+        currentUser = null;
+        await showView("login");
+        return;
+      }
+      try {
+        const data = await callRpc("verify_session", { p_token: token });
+        if (data && data.ok && data.user) {
+          currentUser = data.user;
+          await showView("feed");
+        } else {
+          setSessionToken("");
+          currentUser = null;
+          await showView("login");
+        }
+      } catch (e) {
+        currentUser = null;
+        await showView("login");
+      }
+    }
+
+    // ログイン送信
+    els.loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearMessage();
+      try {
+        const res = await callRpc("login_user", {
+          p_username: els.loginUsername.value,
+          p_password: els.loginPassword.value
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "ログインに失敗しました。");
+          return;
+        }
+        setSessionToken(res.session_token);
+        currentUser = res.user;
+        els.loginPassword.value = "";
+        await showView("feed");
+        showMessage(`ようこそ、${currentUser.username} さん！`, "success");
+      } catch (err) {
+        showMessage(err.message);
+      }
+    });
+
+    // 招待登録送信
+    els.inviteRegisterForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearMessage();
+      const nameErr = validateUsername(els.inviteUsername.value);
+      if (nameErr) {
+        showMessage(nameErr);
+        return;
+      }
+      try {
+        const res = await callRpc("register_with_invitation", {
+          p_token: pendingInviteToken,
+          p_username: els.inviteUsername.value.trim(),
+          p_password: els.invitePassword.value
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "登録に失敗しました。");
+          return;
+        }
+        setSessionToken(res.session_token);
+        currentUser = res.user;
+        window.history.replaceState({}, document.title, window.location.pathname);
+        await showView("feed");
+        showMessage("会員登録が完了しました！", "success");
+      } catch (err) {
+        showMessage(err.message);
+      }
+    });
+
+    els.btnCancelInvite.addEventListener("click", async () => {
+      window.history.replaceState({}, document.title, window.location.pathname);
+      pendingInviteToken = null;
+      await showView("login");
+    });
+
+    // 参加申請送信
+    els.applyForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearMessage();
+      els.applyResultBox.classList.add("hidden");
+      const nameErr = validateUsername(els.applyUsername.value);
+      if (nameErr) {
+        showMessage(nameErr);
+        return;
+      }
+      try {
+        const res = await callRpc("submit_application", {
+          p_requested_username: els.applyUsername.value.trim(),
+          p_message: els.applyMessage.value
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "参加申請の送信に失敗しました。");
+          return;
+        }
+        els.applyResultBox.className = "alert alert-success";
+        els.applyResultBox.innerHTML = `参加申請を受け付けました！<br>申請番号：<strong>${escapeHtml(res.application_id)}</strong><br>管理者が承認後、登録URLが発行されます。`;
+        els.applyResultBox.classList.remove("hidden");
+        els.applyForm.reset();
+      } catch (err) {
+        showMessage(err.message);
+      }
+    });
+
+    // ユーザーID変更
+    els.changeUsernameForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearMessage();
+      const nameErr = validateUsername(els.newUsernameInput.value);
+      if (nameErr) {
+        showMessage(nameErr);
+        return;
+      }
+      try {
+        const res = await callRpc("change_username", {
+          p_token: getSessionToken(),
+          p_new_username: els.newUsernameInput.value.trim()
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "ユーザーIDの変更に失敗しました。");
+          return;
+        }
+        currentUser.username = res.username;
+        refreshProfileAvatarPreview();
+        showMessage(`ユーザーIDを「${res.username}」に変更しました。`, "success");
+      } catch (err) {
+        showMessage(err.message);
+      }
+    });
+
+    // パスワード変更
+    els.changePasswordForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearMessage();
+      try {
+        const res = await callRpc("change_password", {
+          p_token: getSessionToken(),
+          p_old_password: els.oldPasswordInput.value,
+          p_new_password: els.newPasswordInput.value
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "パスワードの変更に失敗しました。");
+          return;
+        }
+        els.changePasswordForm.reset();
+        showMessage("パスワードを変更しました。", "success");
+      } catch (err) {
+        showMessage(err.message);
+      }
+    });
+
+    // 管理者：招待URL発行
+    els.createInviteForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearMessage();
+      const nameErr = validateUsername(els.inviteTargetName.value);
+      if (nameErr) {
+        showMessage(nameErr);
+        return;
+      }
+      try {
+        const res = await callRpc("create_invitation", {
+          p_admin_token: getSessionToken(),
+          p_assigned_username: els.inviteTargetName.value.trim(),
+          p_expires_days: Number(els.inviteExpiresDays.value)
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "招待URLの発行に失敗しました。");
+          return;
+        }
+        const baseUrl = `${window.location.origin}${window.location.pathname}`;
+        const inviteUrl = `${baseUrl}?invite=${encodeURIComponent(res.invite_token)}`;
+        els.generatedInviteUrl.textContent = inviteUrl;
+        els.generatedInviteArea.classList.remove("hidden");
+        els.createInviteForm.reset();
+        showMessage("招待URLを発行しました（1回限り・期限付き）。", "success");
+      } catch (err) {
+        showMessage(err.message);
+      }
+    });
+
+    els.btnCopyInviteUrl.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(els.generatedInviteUrl.textContent);
+        showMessage("招待URLをクリップボードにコピーしました。", "success");
+      } catch (e) {
+        showMessage("コピーに失敗しました。手動で選択してコピーしてください。");
+      }
+    });
+
+    // 管理者：参加申請一覧
+    async function loadApplications() {
+      try {
+        const res = await callRpc("get_applications", { p_admin_token: getSessionToken() });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "参加申請の取得に失敗しました。");
+          return;
+        }
+        const list = res.applications || [];
+        els.applicationsTableBody.innerHTML = "";
+        if (list.length === 0) {
+          els.applicationsTableBody.innerHTML = `<tr><td colspan="5" class="muted">参加申請はありません。</td></tr>`;
+          return;
+        }
+        for (const app of list) {
+          const tr = document.createElement("tr");
+          const dateStr = new Date(app.created_at).toLocaleString("ja-JP");
+          let actionHtml = `<span class="muted">処理済み（${escapeHtml(app.status)}）</span>`;
+          if (app.status === "pending") {
+            actionHtml = `
+              <div class="row-actions">
+                <button class="btn-success btn-sm" type="button" onclick="handleReviewApp('${app.id}', 'approved')">承認＆登録URL発行</button>
+                <button class="btn-danger btn-sm" type="button" onclick="handleReviewApp('${app.id}', 'rejected')">却下</button>
+              </div>
+            `;
+          }
+          tr.innerHTML = `
+            <td>${escapeHtml(dateStr)}</td>
+            <td><strong>${escapeHtml(app.requested_username)}</strong></td>
+            <td>${escapeHtml(app.message || "")}</td>
+            <td>${escapeHtml(app.status)}</td>
+            <td id="app-action-${app.id}">${actionHtml}</td>
+          `;
+          els.applicationsTableBody.appendChild(tr);
+        }
+      } catch (err) {
+        showMessage(err.message);
+      }
+    }
+
+    window.handleReviewApp = async function (applicationId, decision) {
+      clearMessage();
+      try {
+        const res = await callRpc("review_application", {
+          p_admin_token: getSessionToken(),
+          p_application_id: applicationId,
+          p_decision: decision,
+          p_expires_days: 7
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "申請処理に失敗しました。");
+          return;
+        }
+        await loadApplications();
+        if (decision === "approved" && res.invite_token) {
+          const baseUrl = `${window.location.origin}${window.location.pathname}`;
+          const regUrl = `${baseUrl}?invite=${encodeURIComponent(res.invite_token)}`;
+          const cell = document.getElementById(`app-action-${applicationId}`);
+          if (cell) {
+            cell.innerHTML = `
+              <div class="muted">承認済み（7日間有効）</div>
+              <div class="invite-box">${escapeHtml(regUrl)}</div>
+            `;
+          }
+          showMessage("参加申請を承認し、登録URLを発行しました。", "success");
+        } else {
+          showMessage("参加申請を却下しました。", "success");
+        }
+      } catch (err) {
+        showMessage(err.message);
+      }
+    };
+
+    // 管理者：会員一覧
+    async function loadMembers() {
+      try {
+        const res = await callRpc("get_members", { p_admin_token: getSessionToken() });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "会員一覧の取得に失敗しました。");
+          return;
+        }
+        const members = res.members || [];
+        els.membersTableBody.innerHTML = "";
+        for (const m of members) {
+          const tr = document.createElement("tr");
+          const isSelf = currentUser && currentUser.id === m.id;
+          const statusBtn = m.status === "active"
+            ? `<button class="btn-secondary btn-sm" type="button" ${isSelf ? "disabled" : ""} onclick="handleMemberStatus('${m.id}', 'suspended')">利用停止</button>`
+            : `<button class="btn-success btn-sm" type="button" onclick="handleMemberStatus('${m.id}', 'active')">利用再開</button>`;
+          const delBtn = `<button class="btn-danger btn-sm" type="button" ${isSelf ? "disabled" : ""} onclick="handleDeleteMember('${m.id}', '${escapeJs(m.username)}')">削除</button>`;
+          const resetBtn = `<button class="btn-secondary btn-sm" type="button" onclick="handleResetPassword('${escapeJs(m.username)}')">PW再設定</button>`;
+
+          tr.innerHTML = `
+            <td><strong>${escapeHtml(m.username)}</strong></td>
+            <td>${escapeHtml(m.role)}</td>
+            <td>${escapeHtml(m.status)}</td>
+            <td><div class="row-actions">${statusBtn}${resetBtn}${delBtn}</div></td>
+          `;
+          els.membersTableBody.appendChild(tr);
+        }
+      } catch (err) {
+        showMessage(err.message);
+      }
+    }
+
+    window.handleMemberStatus = async function (userId, newStatus) {
+      clearMessage();
+      try {
+        const res = await callRpc("set_member_status", {
+          p_admin_token: getSessionToken(),
+          p_target_user_id: userId,
+          p_new_status: newStatus
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "ステータス変更に失敗しました。");
+          return;
+        }
+        showMessage(`「${res.username}」の状態を更新しました。`, "success");
+        await loadMembers();
+      } catch (err) {
+        showMessage(err.message);
+      }
+    };
+
+    window.handleResetPassword = async function (username) {
+      const nextPw = prompt(`「${username}」さんの新しいパスワード（6文字以上）を入力してください：`);
+      if (!nextPw) return;
+      if (nextPw.length < 6) {
+        showMessage("パスワードは6文字以上で入力してください。");
+        return;
+      }
+      clearMessage();
+      try {
+        const res = await callRpc("admin_reset_password", {
+          p_admin_token: getSessionToken(),
+          p_target_username: username,
+          p_new_password: nextPw
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "パスワード再設定に失敗しました。");
+          return;
+        }
+        showMessage(`「${username}」さんのパスワードを再設定しました。`, "success");
+      } catch (err) {
+        showMessage(err.message);
+      }
+    };
+
+    window.handleDeleteMember = async function (userId, username) {
+      if (!confirm(`本当に会員「${username}」を削除しますか？`)) return;
+      clearMessage();
+      try {
+        const res = await callRpc("delete_member", {
+          p_admin_token: getSessionToken(),
+          p_target_user_id: userId
+        });
+        if (!res || !res.ok) {
+          showMessage(res?.error || "会員削除に失敗しました。");
+          return;
+        }
+        showMessage(`会員「${username}」を削除しました。`, "success");
+        await loadMembers();
+      } catch (err) {
+        showMessage(err.message);
+      }
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+
+    function escapeJs(str) {
+      return String(str ?? "").replaceAll("\\", "\\\\").replaceAll("'", "\\'");
+    }
+
+    // イベント登録
+    els.btnOpenApplyTop.addEventListener("click", () => showView("apply"));
+    els.btnOpenApplyCard.addEventListener("click", () => showView("apply"));
+    els.btnCloseApply.addEventListener("click", () => showView(currentUser ? "feed" : "login"));
+    els.btnGoFeed.addEventListener("click", () => showView("feed"));
+    els.btnGoProfile.addEventListener("click", () => showView("profile"));
+    els.btnGoAdmin.addEventListener("click", () => showView("admin"));
+    els.btnRefreshPosts.addEventListener("click", loadPosts);
+    els.btnReloadApplications.addEventListener("click", loadApplications);
+    els.btnReloadMembers.addEventListener("click", loadMembers);
+
+    els.btnLogout.addEventListener("click", async () => {
+      const token = getSessionToken();
+      try {
+        await callRpc("logout_user", { p_token: token });
+      } catch (e) {}
+      setSessionToken("");
+      currentUser = null;
+      await showView("login");
+    });
+
+    els.categoryBar.querySelectorAll(".cat-pill").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        els.categoryBar.querySelectorAll(".cat-pill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentCategory = btn.dataset.category;
+        await loadPosts();
+      });
+    });
+
+    document.querySelectorAll("[data-admin-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-admin-tab]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.adminTab;
+        document.getElementById("adminTabInvite").classList.toggle("hidden", tab !== "invite");
+        document.getElementById("adminTabApplications").classList.toggle("hidden", tab !== "applications");
+        document.getElementById("adminTabMembers").classList.toggle("hidden", tab !== "members");
+      });
+    });
+
+    (async function init() {
+      const hasInvite = await checkInviteParam();
+      if (!hasInvite) {
+        await restoreSession();
+      }
+    })();
+  </script>
+</body>
+</html>
