@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>データ登録</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      touch-action: manipulation;
+    }
+    .container {
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 16px 16px 36px;
+    }
+    .card-box {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 18px 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      margin-bottom: 18px;
+    }
+    h2 {
+      margin: 0 0 14px;
+      font-size: 19px;
+      line-height: 1.35;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .form-group {
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #1e293b;
+    }
+    input[type="text"], select {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 12px;
+      font-size: 15px;
+      color: #0f172a;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+    }
+    input[type="text"]:focus, select:focus {
+      outline: none;
+      border-color: #007bff;
+    }
+
+    .item-buttons {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    @media (min-width: 480px) {
+      .item-buttons {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+    .item-btn {
+      min-height: 44px;
+      padding: 8px 6px;
+      font-size: 14px;
+      line-height: 1.25;
+      background: #f1f5f9;
+      color: #1e293b;
+      border: 2px solid #cbd5e1;
+      border-radius: 8px;
+      cursor: pointer;
+      word-break: break-word;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .item-btn:active { transform: scale(0.99); }
+    .item-btn.active {
+      background: #007bff;
+      color: #ffffff;
+      border-color: #0056b3;
+      font-weight: 700;
+    }
+
+    .date-selects {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .submit-btn {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 16px;
+      font-size: 16px;
+      font-weight: 700;
+      background: #007bff;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .submit-btn:hover { background: #0062cc; }
+    .submit-btn:disabled { background: #94a3b8; cursor: default; }
+
+    .upload-area {
+      border: 2px dashed #94a3b8;
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .upload-area:hover {
+      border-color: #007bff;
+      background: #eff6ff;
+    }
+    .upload-area input[type="file"] {
+      display: none;
+    }
+    .extract-status {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #0369a1;
+      font-weight: 600;
+      min-height: 18px;
+    }
+    .row-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .entry-row {
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 12px;
+      background: #f8fafc;
+    }
+    .entry-row-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .rank-badge {
+      background: #334155;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .row-action-btns {
+      margin-left: auto;
+      display: flex;
+      gap: 6px;
+    }
+    .mini-btn {
+      min-height: 34px;
+      padding: 0 10px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .del-row-btn {
+      background: #fee2e2;
+      color: #b91c1c;
+      border-color: #fecaca;
+    }
+    .row-preview-wrap {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 6px;
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    .row-preview-img {
+      display: block;
+      width: 100%;
+      max-height: 92px;
+      object-fit: contain;
+    }
+    .name-input {
+      min-height: 40px !important;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .entry-row-items {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .entry-row-items .item-btn {
+      min-height: 38px;
+      font-size: 13px;
+      padding: 6px 4px;
+    }
+    .helper-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      gap: 8px;
+    }
+    .add-empty-btn {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 確定確認画面 */
+    .confirm-screen {
+      border: 2px solid #059669;
+      background: #f0fdf4;
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 12px;
+    }
+    .confirm-header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .confirm-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #065f46;
+      margin: 0;
+    }
+    .back-screen-btn {
+      min-height: 38px;
+      padding: 0 12px;
+      background: #ffffff;
+      color: #0f172a;
+      border: 1.5px solid #94a3b8;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .confirm-message {
+      font-size: 13px;
+      color: #064e3b;
+      margin-bottom: 12px;
+      line-height: 1.5;
+      font-weight: 600;
+    }
+    .confirm-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .confirm-item {
+      background: #ffffff;
+      border: 1px solid #a7f3d0;
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .confirm-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .confirm-item-badge {
+      font-size: 12px;
+      font-weight: 700;
+      background: #047857;
+      color: #ffffff;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .confirm-btn-row {
+      display: flex;
+      gap: 8px;
+    }
+    .cancel-confirm-btn {
+      flex: 1;
+      min-height: 46px;
+      background: #e2e8f0;
+      color: #1e293b;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .final-confirm-btn {
+      flex: 2;
+      min-height: 46px;
+      background: #059669;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .final-confirm-btn:disabled {
+      background: #94a3b8;
+      cursor: default;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 共通：取得日時（スクショ左上の時計から「時」を自動反映） -->
+    <div class="card-box">
+      <h2>取得日時</h2>
+      <div class="date-selects">
+        <select id="month" aria-label="月"></select>
+        <select id="day" aria-label="日"></select>
+        <select id="hour" aria-label="時"></select>
+      </div>
+    </div>
+
+    <!-- 画像抽出＆一括登録エリア -->
+    <div class="card-box">
+      <h2>画像から抽出・一括登録</h2>
+
+      <!-- 画面1：入力画面 -->
+      <div id="inputScreen">
+        <label class="upload-area" for="imageInput">
+          <div>📷 スクリーンショットを選択して抽出</div>
+          <div style="font-size: 12px; color: #64748b; margin-top: 4px;">
+            左上の時計から「時」をセットし、1〜3位を各2行（計6行）抽出します
+          </div>
+          <input type="file" id="imageInput" accept="image/*" onchange="handleImageUpload(event)">
+        </label>
+
+        <div id="extractStatus" class="extract-status"></div>
+
+        <div id="rowList" class="row-list"></div>
+
+        <div id="batchControls" style="display: none;">
+          <div class="helper-bar">
+            <button type="button" class="add-empty-btn" onclick="addManualRow()">＋ 空の行を追加</button>
+            <span style="font-size: 12px; color: #64748b;">※アイテム選択済みの行が登録対象になります</span>
+          </div>
+          <button type="button" id="batchSubmitBtn" class="submit-btn" style="margin-top: 14px; background: #059669;" onclick="goToConfirmScreen()">
+            リストを一括登録
+          </button>
+        </div>
+      </div>
+
+      <!-- 画面2：絞り込み・画像付き確定画面（戻る機能あり） -->
+      <div id="confirmScreen" class="confirm-screen" style="display: none;">
+        <div class="confirm-header-bar">
+          <h3 class="confirm-title">登録内容の確認・絞り込み</h3>
+          <button type="button" class="back-screen-btn" onclick="goToInputScreen()">← 戻って修正</button>
+        </div>
+        <div id="confirmMessage" class="confirm-message"></div>
+        <div id="confirmList" class="confirm-list"></div>
+        <div class="confirm-btn-row">
+          <button type="button" class="cancel-confirm-btn" onclick="goToInputScreen()">← 入力画面に戻る</button>
+          <button type="button" id="finalConfirmBtn" class="final-confirm-btn" onclick="executeConfirmedBatch()">
+            この内容で確定登録
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 既存の単体新規登録エリア -->
+    <div class="card-box">
+      <h2>新規登録（1件ずつ）</h2>
+
+      <div class="form-group">
+        <label>取得種類選択</label>
+        <div id="itemButtons" class="item-buttons">読み込み中...</div>
+      </div>
+
+      <div class="form-group">
+        <label for="text2">名前</label>
+        <input type="text" id="text2" placeholder="必ずユーザー名を入力" autocomplete="nickname">
+      </div>
+
+      <button type="button" id="submitBtn" class="submit-btn" onclick="submitData()">アイテム登録</button>
+    </div>
+  </div>
+
+  <script>
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbwtKsj64AhL5ilrujtCl3MfAI6JIajIp2vUF7GInhJB38gepEt-f2EQEcqwOeJgcyZ4tQ/exec';
+
+    // スクショ左上の時計領域
+    const CLOCK_REGION = { x: 0.08, y: 0.015, w: 0.16, h: 0.035 };
+
+    // 1〜3位の行プレビュー領域（noEnigmaは維持 / withEnigmaは調整済み位置）
+    const RANK_LAYOUTS = {
+      noEnigma: [
+        { rank: 1, row: { x: 0.055, y: 0.512, w: 0.890, h: 0.072 } },
+        { rank: 2, row: { x: 0.055, y: 0.591, w: 0.890, h: 0.072 } },
+        { rank: 3, row: { x: 0.055, y: 0.670, w: 0.890, h: 0.072 } }
+      ],
+      withEnigma: [
+        { rank: 1, row: { x: 0.055, y: 0.592, w: 0.890, h: 0.072 } },
+        { rank: 2, row: { x: 0.055, y: 0.671, w: 0.890, h: 0.072 } },
+        { rank: 3, row: { x: 0.055, y: 0.750, w: 0.890, h: 0.072 } }
+      ]
+    };
+
+    let items = ['アイテム1', 'アイテム2', 'アイテム3', 'アイテム4', 'アイテム5', 'アイテム6'];
+    let selectedItem = '';
+    let entryRows = [];
+    let rowIdCounter = 1;
+
+    window.onload = async function() {
+      const monthSel = document.getElementById('month');
+      const daySel = document.getElementById('day');
+      const hourSel = document.getElementById('hour');
+
+      for (let m = 1; m <= 12; m++) monthSel.add(new Option(m + '月', m));
+      for (let d = 1; d <= 31; d++) daySel.add(new Option(d + '日', d));
+      for (let h = 0; h <= 23; h++) hourSel.add(new Option(h + '時', h));
+
+      const now = new Date();
+      monthSel.value = now.getMonth() + 1;
+      daySel.value = now.getDate();
+      hourSel.value = now.getHours();
+
+      await loadItemNames();
+    };
+
+    async function loadItemNames() {
+      try {
+        const res = await fetch(`${GAS_URL}?mode=items`);
+        const data = await res.json();
+        if (Array.isArray(data.items) && data.items.length > 0) {
+          items = data.items;
+        }
+      } catch (e) {
+        console.error('ボタン名称の取得に失敗:', e);
+      }
+      renderItemButtons();
+      renderRowList();
+    }
+
+    function renderItemButtons() {
+      const container = document.getElementById('itemButtons');
+      container.innerHTML = '';
+      selectedItem = '';
+
+      items.forEach(itemName => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'item-btn';
+        btn.innerText = itemName;
+
+        btn.onclick = function() {
+          if (selectedItem === itemName) {
+            selectedItem = '';
+            btn.classList.remove('active');
+          } else {
+            document.querySelectorAll('#itemButtons .item-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedItem = itemName;
+          }
+        };
+
+        container.appendChild(btn);
+      });
+    }
+
+    function hasEnigmaFrame(img) {
+      const x0 = Math.floor(img.width * 0.025);
+      const x1 = Math.floor(img.width * 0.975);
+      const y0 = Math.floor(img.height * 0.485);
+      const y1 = Math.floor(img.height * 0.625);
+      const canvas = document.createElement('canvas');
+      const w = Math.max(1, x1 - x0);
+      const h = Math.max(1, y1 - y0);
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, x0, y0, w, h, 0, 0, w, h);
+      const pixels = ctx.getImageData(0, 0, w, h).data;
+
+      let lavenderRows = 0;
+      for (let y = 0; y < h; y += 2) {
+        let lavender = 0;
+        for (let x = 0; x < w; x += 3) {
+          const k = (y * w + x) * 4;
+          const r = pixels[k], g = pixels[k + 1], b = pixels[k + 2];
+          if (r >= 218 && g >= 215 && b >= 232 && (b - r) >= 5 && (b - g) >= 3) {
+            lavender++;
+          }
+        }
+        const sampled = Math.ceil(w / 3);
+        if (lavender / sampled >= 0.42) lavenderRows++;
+      }
+      return lavenderRows >= Math.max(5, Math.floor(h * 0.045));
+    }
+
+    function cropRegionToDataURL(img, region, scale = 2) {
+      const sx = Math.max(0, Math.floor(img.width * region.x));
+      const sy = Math.max(0, Math.floor(img.height * region.y));
+      const sw = Math.min(img.width - sx, Math.floor(img.width * region.w));
+      const sh = Math.min(img.height - sy, Math.floor(img.height * region.h));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(sw * scale));
+      canvas.height = Math.max(1, Math.floor(sh * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/png');
+    }
+
+    function loadImageFromFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      goToInputScreen();
+      const statusEl = document.getElementById('extractStatus');
+      statusEl.innerText = '画像を抽出・時計を読み取り中です...';
+
+      try {
+        const img = await loadImageFromFile(file);
+
+        // 左上の時計から時刻を読み取って「時」セレクトボックスに反映
+        let detectedHourText = '';
+        if (typeof Tesseract !== 'undefined') {
+          try {
+            const clockUrl = cropRegionToDataURL(img, CLOCK_REGION, 3);
+            const clockRes = await Tesseract.recognize(clockUrl, 'eng', {
+              tessedit_pageseg_mode: '7'
+            });
+            const clockMatch = (clockRes.data.text || '').match(/([01]?\d|2[0-3])\s*[:：]\s*[0-5]\d/);
+            if (clockMatch) {
+              const hourVal = parseInt(clockMatch[1], 10);
+              document.getElementById('hour').value = hourVal;
+              detectedHourText = `時計 ${hourVal}時 を反映／`;
+            }
+          } catch (clockErr) {
+            console.warn('時計の読み取りをスキップ:', clockErr);
+          }
+        }
+
+        const enigmaVisible = hasEnigmaFrame(img);
+        const activeRankRegions = enigmaVisible ? RANK_LAYOUTS.withEnigma : RANK_LAYOUTS.noEnigma;
+        const nextRows = [];
+
+        // 1〜3位をそれぞれ2行ずつ（計6行）表示
+        for (let i = 0; i < activeRankRegions.length; i++) {
+          const reg = activeRankRegions[i];
+          const rowPreviewUrl = cropRegionToDataURL(img, reg.row, 2);
+
+          for (let slot = 1; slot <= 2; slot++) {
+            nextRows.push({
+              id: rowIdCounter++,
+              rank: `${reg.rank}位 (${slot}個目)`,
+              previewUrl: rowPreviewUrl,
+              name: '',
+              selectedItem: ''
+            });
+          }
+        }
+
+        entryRows = nextRows;
+        renderRowList();
+        statusEl.innerText = `${detectedHourText}1〜3位を各2行（計${entryRows.length}行）抽出しました（${enigmaVisible ? 'エニグマ枠あり' : 'エニグマ枠なし'}）。`;
+      } catch (err) {
+        console.error(err);
+        statusEl.innerText = '画像の抽出に失敗しました。「＋ 空の行を追加」から手動で追加してください。';
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    function renderRowList() {
+      const listEl = document.getElementById('rowList');
+      const controlsEl = document.getElementById('batchControls');
+
+      if (entryRows.length === 0) {
+        listEl.innerHTML = '';
+        controlsEl.style.display = 'none';
+        return;
+      }
+
+      controlsEl.style.display = 'block';
+      listEl.innerHTML = '';
+
+      entryRows.forEach((row, index) => {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'entry-row';
+
+        const headerDiv = document.createElement('div');
+        headerDiv.className = 'entry-row-header';
+
+        const badge = document.createElement('span');
+        badge.className = 'rank-badge';
+        badge.innerText = row.rank || '追加';
+
+        const actionBtns = document.createElement('div');
+        actionBtns.className = 'row-action-btns';
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'mini-btn del-row-btn';
+        delBtn.innerText = '削除';
+        delBtn.onclick = () => {
+          entryRows.splice(index, 1);
+          renderRowList();
+        };
+
+        actionBtns.appendChild(delBtn);
+
+        headerDiv.appendChild(badge);
+        headerDiv.appendChild(actionBtns);
+        rowDiv.appendChild(headerDiv);
+
+        if (row.previewUrl) {
+          const previewWrap = document.createElement('div');
+          previewWrap.className = 'row-preview-wrap';
+          const imgEl = document.createElement('img');
+          imgEl.className = 'row-preview-img';
+          imgEl.src = row.previewUrl;
+          imgEl.alt = row.rank + ' スクショ一部';
+          previewWrap.appendChild(imgEl);
+          rowDiv.appendChild(previewWrap);
+        }
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.className = 'name-input';
+        nameInput.value = row.name;
+        nameInput.placeholder = '名前を手入力';
+        nameInput.oninput = (e) => {
+          entryRows[index].name = e.target.value;
+        };
+        rowDiv.appendChild(nameInput);
+
+        const itemsDiv = document.createElement('div');
+        itemsDiv.className = 'entry-row-items';
+
+        items.forEach(itemName => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'item-btn' + (row.selectedItem === itemName ? ' active' : '');
+          btn.innerText = itemName;
+          btn.onclick = () => {
+            entryRows[index].selectedItem = (entryRows[index].selectedItem === itemName) ? '' : itemName;
+            renderRowList();
+          };
+          itemsDiv.appendChild(btn);
+        });
+
+        rowDiv.appendChild(itemsDiv);
+        listEl.appendChild(rowDiv);
+      });
+    }
+
+    function addManualRow() {
+      entryRows.push({
+        id: rowIdCounter++,
+        rank: '追加',
+        previewUrl: '',
+        name: '',
+        selectedItem: ''
+      });
+      renderRowList();
+    }
+
+    function goToConfirmScreen() {
+      document.getElementById('inputScreen').style.display = 'none';
+      document.getElementById('confirmScreen').style.display = 'block';
+      renderConfirmScreen();
+      document.getElementById('confirmScreen').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function goToInputScreen() {
+      document.getElementById('confirmScreen').style.display = 'none';
+      document.getElementById('inputScreen').style.display = 'block';
+      renderRowList();
+    }
+
+    function renderConfirmScreen() {
+      const msgEl = document.getElementById('confirmMessage');
+      const listEl = document.getElementById('confirmList');
+      const finalBtn = document.getElementById('finalConfirmBtn');
+
+      const targetRows = entryRows.filter(r => r.selectedItem !== '');
+      listEl.innerHTML = '';
+
+      if (targetRows.length === 0) {
+        msgEl.innerText = 'アイテムボタンが選択されていません。「← 戻って修正」から登録したい行のアイテムボタンを選択してください（選択された行だけがこの画面に絞り込まれます）。';
+        finalBtn.disabled = true;
+        return;
+      }
+
+      const missingNameCount = targetRows.filter(r => !r.name.trim()).length;
+      if (missingNameCount > 0) {
+        msgEl.innerText = `選択中の ${targetRows.length} 件のうち、名前が未入力の行が ${missingNameCount} 件あります。名前を入力して確定してください。`;
+      } else {
+        msgEl.innerText = `選択された ${targetRows.length} 件を登録します。画像・名前・アイテムを確認して「この内容で確定登録」を押してください。`;
+      }
+
+      finalBtn.disabled = false;
+
+      targetRows.forEach(row => {
+        const realIndex = entryRows.findIndex(r => r.id === row.id);
+        const itemCard = document.createElement('div');
+        itemCard.className = 'confirm-item';
+
+        const topDiv = document.createElement('div');
+        topDiv.className = 'confirm-item-top';
+
+        const badge = document.createElement('span');
+        badge.className = 'confirm-item-badge';
+        badge.innerText = `${row.rank} ／ ${row.selectedItem}`;
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'mini-btn del-row-btn';
+        removeBtn.innerText = '選択解除';
+        removeBtn.onclick = () => {
+          if (realIndex >= 0) {
+            entryRows[realIndex].selectedItem = '';
+          }
+          renderConfirmScreen();
+        };
+
+        topDiv.appendChild(badge);
+        topDiv.appendChild(removeBtn);
+        itemCard.appendChild(topDiv);
+
+        if (row.previewUrl) {
+          const previewWrap = document.createElement('div');
+          previewWrap.className = 'row-preview-wrap';
+          previewWrap.style.marginBottom = '8px';
+          const imgEl = document.createElement('img');
+          imgEl.className = 'row-preview-img';
+          imgEl.src = row.previewUrl;
+          imgEl.alt = row.rank + ' 確認画像';
+          previewWrap.appendChild(imgEl);
+          itemCard.appendChild(previewWrap);
+        }
+
+        const nameEdit = document.createElement('input');
+        nameEdit.type = 'text';
+        nameEdit.className = 'name-input';
+        nameEdit.style.marginBottom = '0';
+        nameEdit.value = row.name;
+        nameEdit.placeholder = '名前を入力（必須）';
+        nameEdit.oninput = (e) => {
+          if (realIndex >= 0) {
+            entryRows[realIndex].name = e.target.value;
+          }
+          const stillMissing = entryRows.filter(r => r.selectedItem !== '' && !r.name.trim()).length;
+          const currentTargets = entryRows.filter(r => r.selectedItem !== '');
+          if (currentTargets.length > 0) {
+            msgEl.innerText = stillMissing > 0
+              ? `選択中の ${currentTargets.length} 件のうち、名前が未入力の行が ${stillMissing} 件あります。`
+              : `選択された ${currentTargets.length} 件を登録します。内容を確認して「この内容で確定登録」を押してください。`;
+          }
+        };
+        itemCard.appendChild(nameEdit);
+
+        listEl.appendChild(itemCard);
+      });
+    }
+
+    async function executeConfirmedBatch() {
+      const m = document.getElementById('month').value;
+      const d = document.getElementById('day').value;
+      const h = document.getElementById('hour').value;
+      const selectedDate = `${m}月${d}日 ${h}時`;
+
+      const targetRows = entryRows.filter(r => r.selectedItem !== '');
+
+      if (targetRows.length === 0) {
+        alert('登録対象の行がありません');
+        return;
+      }
+
+      for (const r of targetRows) {
+        if (!r.name.trim()) {
+          alert('選択している行に名前が未入力のものがあります');
+          return;
+        }
+      }
+
+      const btn = document.getElementById('finalConfirmBtn');
+      btn.disabled = true;
+      btn.innerText = `登録中 (0 / ${targetRows.length})...`;
+
+      try {
+        for (let i = 0; i < targetRows.length; i++) {
+          const r = targetRows[i];
+          btn.innerText = `登録中 (${i + 1} / ${targetRows.length})...`;
+          await fetch(GAS_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'add',
+              text1: r.selectedItem,
+              text2: r.name.trim(),
+              selectedDate: selectedDate
+            })
+          });
+        }
+
+        alert(`${targetRows.length}件まとめて登録しました！`);
+        entryRows = [];
+        goToInputScreen();
+        renderRowList();
+        document.getElementById('extractStatus').innerText = '';
+      } catch (error) {
+        alert('一括登録中にエラーが発生しました');
+        console.error(error);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'この内容で確定登録';
+      }
+    }
+
+    async function submitData() {
+      const text2 = document.getElementById('text2').value.trim();
+      const m = document.getElementById('month').value;
+      const d = document.getElementById('day').value;
+      const h = document.getElementById('hour').value;
+      const selectedDate = `${m}月${d}日 ${h}時`;
+
+      if (!selectedItem) {
+        alert('アイテムを選択してください');
+        return;
+      }
+
+      if (!text2) {
+        alert('名前を入力してください');
+        return;
+      }
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.innerText = '登録中...';
+
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'add',
+            text1: selectedItem,
+            text2: text2,
+            selectedDate: selectedDate
+          })
+        });
+        alert('登録しました！');
+
+        document.getElementById('text2').value = '';
+        document.querySelectorAll('#itemButtons .item-btn').forEach(b => b.classList.remove('active'));
+        selectedItem = '';
+      } catch (error) {
+        alert('エラーが発生しました');
+        console.error(error);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'アイテム登録';
+      }
+    }
+  </script>
+</body>
+</html>
