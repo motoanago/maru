@@ -37,16 +37,6 @@
       align-items: center;
       justify-content: space-between;
     }
-    .form-group {
-      margin-bottom: 16px;
-    }
-    label {
-      display: block;
-      margin-bottom: 8px;
-      font-size: 14px;
-      font-weight: 700;
-      color: #1e293b;
-    }
     input[type="text"], select {
       width: 100%;
       min-height: 44px;
@@ -61,17 +51,11 @@
       outline: none;
       border-color: #007bff;
     }
+    .input-error {
+      border-color: #ef4444 !important;
+      background: #fef2f2 !important;
+    }
 
-    .item-buttons {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-    }
-    @media (min-width: 480px) {
-      .item-buttons {
-        grid-template-columns: repeat(3, 1fr);
-      }
-    }
     .item-btn {
       min-height: 44px;
       padding: 8px 6px;
@@ -99,6 +83,47 @@
       gap: 8px;
     }
 
+    /* 確認画面内の取得日時ボックス */
+    .confirm-date-box {
+      background: #ffffff;
+      border: 1.5px solid #a7f3d0;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+    .confirm-date-box.future-warning {
+      background: #fef2f2;
+      border-color: #ef4444;
+    }
+    .confirm-date-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: #065f46;
+      margin-bottom: 8px;
+    }
+    .confirm-date-box.future-warning .confirm-date-label {
+      color: #b91c1c;
+    }
+    .confirm-date-box.future-warning select {
+      border-color: #ef4444;
+      color: #991b1b;
+      font-weight: 700;
+      background: #ffffff;
+    }
+    .future-warning-text {
+      display: none;
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #dc2626;
+      line-height: 1.45;
+    }
+    .confirm-date-box.future-warning .future-warning-text {
+      display: block;
+    }
+
     .submit-btn {
       width: 100%;
       min-height: 48px;
@@ -116,6 +141,8 @@
     .submit-btn:disabled { background: #94a3b8; cursor: default; }
 
     .upload-area {
+      display: block;
+      width: 100%;
       border: 2px dashed #94a3b8;
       border-radius: 10px;
       padding: 16px;
@@ -333,16 +360,6 @@
 </head>
 <body>
   <div class="container">
-    <!-- 共通：取得日時（スクショ左上の時計から「時」を自動反映） -->
-    <div class="card-box">
-      <h2>取得日時</h2>
-      <div class="date-selects">
-        <select id="month" aria-label="月"></select>
-        <select id="day" aria-label="日"></select>
-        <select id="hour" aria-label="時"></select>
-      </div>
-    </div>
-
     <!-- 画像抽出＆一括登録エリア -->
     <div class="card-box">
       <h2>画像から抽出・一括登録</h2>
@@ -352,7 +369,7 @@
         <label class="upload-area" for="imageInput">
           <div>📷 スクリーンショットを選択して抽出</div>
           <div style="font-size: 12px; color: #64748b; margin-top: 4px;">
-            左上の時計から「時」をセットし、1〜3位を各2行（計6行）抽出します
+            アイテム取得の有無にかかわらずトップ3を各2行（計6行）抽出
           </div>
           <input type="file" id="imageInput" accept="image/*" onchange="handleImageUpload(event)">
         </label>
@@ -364,20 +381,34 @@
         <div id="batchControls" style="display: none;">
           <div class="helper-bar">
             <button type="button" class="add-empty-btn" onclick="addManualRow()">＋ 空の行を追加</button>
-            <span style="font-size: 12px; color: #64748b;">※アイテム選択済みの行が登録対象になります</span>
+            <span style="font-size: 12px; color: #64748b;">※アイテム選択済の行が登録対象</span>
           </div>
           <button type="button" id="batchSubmitBtn" class="submit-btn" style="margin-top: 14px; background: #059669;" onclick="goToConfirmScreen()">
-            リストを一括登録
+            登録内容一覧へすすむ
           </button>
         </div>
       </div>
 
-      <!-- 画面2：絞り込み・画像付き確定画面（戻る機能あり） -->
+      <!-- 画面2：絞り込み・画像付き確定画面（最上段に取得日時・戻る機能あり） -->
       <div id="confirmScreen" class="confirm-screen" style="display: none;">
         <div class="confirm-header-bar">
           <h3 class="confirm-title">登録内容の確認・絞り込み</h3>
           <button type="button" class="back-screen-btn" onclick="goToInputScreen()">← 戻って修正</button>
         </div>
+
+        <!-- 登録確認画面の最上段：取得日時（変更可能・未来日時なら赤色警告） -->
+        <div id="confirmDateBox" class="confirm-date-box">
+          <label class="confirm-date-label" for="month">取得日時（必要に応じて変更してください）</label>
+          <div class="date-selects">
+            <select id="month" aria-label="月" onchange="checkFutureDateWarning()"></select>
+            <select id="day" aria-label="日" onchange="checkFutureDateWarning()"></select>
+            <select id="hour" aria-label="時" onchange="checkFutureDateWarning()"></select>
+          </div>
+          <div id="futureWarningText" class="future-warning-text">
+            ⚠️ 選択されている日時は現在時刻より未来になっています。撮影日（月・日）が合っているか確認してください。
+          </div>
+        </div>
+
         <div id="confirmMessage" class="confirm-message"></div>
         <div id="confirmList" class="confirm-list"></div>
         <div class="confirm-btn-row">
@@ -387,23 +418,6 @@
           </button>
         </div>
       </div>
-    </div>
-
-    <!-- 既存の単体新規登録エリア -->
-    <div class="card-box">
-      <h2>新規登録（1件ずつ）</h2>
-
-      <div class="form-group">
-        <label>取得種類選択</label>
-        <div id="itemButtons" class="item-buttons">読み込み中...</div>
-      </div>
-
-      <div class="form-group">
-        <label for="text2">名前</label>
-        <input type="text" id="text2" placeholder="必ずユーザー名を入力" autocomplete="nickname">
-      </div>
-
-      <button type="button" id="submitBtn" class="submit-btn" onclick="submitData()">アイテム登録</button>
     </div>
   </div>
 
@@ -428,7 +442,6 @@
     };
 
     let items = ['アイテム1', 'アイテム2', 'アイテム3', 'アイテム4', 'アイテム5', 'アイテム6'];
-    let selectedItem = '';
     let entryRows = [];
     let rowIdCounter = 1;
 
@@ -446,8 +459,86 @@
       daySel.value = now.getDate();
       hourSel.value = now.getHours();
 
+      checkFutureDateWarning();
       await loadItemNames();
     };
+
+    // 選択された「月・日・時」が現在時刻より未来かどうかを判定し、赤色表示を切り替える
+    function isFutureSelectedDateTime() {
+      const m = parseInt(document.getElementById('month').value, 10);
+      const d = parseInt(document.getElementById('day').value, 10);
+      const h = parseInt(document.getElementById('hour').value, 10);
+
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth() + 1;
+
+      let targetYear = currentYear;
+      if (currentMonth === 12 && m <= 2) {
+        targetYear = currentYear + 1;
+      } else if (currentMonth === 1 && m >= 11) {
+        targetYear = currentYear - 1;
+      }
+
+      const selectedDateObj = new Date(targetYear, m - 1, d, h, 0, 0, 0);
+      return selectedDateObj.getTime() > now.getTime();
+    }
+
+    function checkFutureDateWarning() {
+      const boxEl = document.getElementById('confirmDateBox');
+      if (!boxEl) return;
+      if (isFutureSelectedDateTime()) {
+        boxEl.classList.add('future-warning');
+      } else {
+        boxEl.classList.remove('future-warning');
+      }
+    }
+
+    // アイテム選択済みの行で名前が未入力のものがないか検証する
+    function validateSelectedRowsWithNames(screenType = 'input') {
+      const missingRows = entryRows.filter(r => r.selectedItem !== '' && !r.name.trim());
+      if (missingRows.length === 0) {
+        return true;
+      }
+
+      const targetLabels = missingRows.map(r => `${r.rank || '追加'}（${r.selectedItem}）`).join('、');
+      alert(`エラー：アイテムが選択されているのに名前が未入力の行があります。\n対象：${targetLabels}\n\n名前を入力してください。`);
+
+      const selector = screenType === 'confirm'
+        ? '#confirmList .confirm-item'
+        : '#rowList .entry-row';
+      const cards = document.querySelectorAll(selector);
+
+      let firstErrorInput = null;
+      entryRows.forEach((row, idx) => {
+        if (row.selectedItem !== '' && !row.name.trim()) {
+          if (screenType === 'input' && cards[idx]) {
+            const inputEl = cards[idx].querySelector('.name-input');
+            if (inputEl) {
+              inputEl.classList.add('input-error');
+              if (!firstErrorInput) firstErrorInput = inputEl;
+            }
+          }
+        }
+      });
+
+      if (screenType === 'confirm') {
+        const confirmInputs = document.querySelectorAll('#confirmList .name-input');
+        confirmInputs.forEach(inputEl => {
+          if (!inputEl.value.trim()) {
+            inputEl.classList.add('input-error');
+            if (!firstErrorInput) firstErrorInput = inputEl;
+          }
+        });
+      }
+
+      if (firstErrorInput) {
+        firstErrorInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        firstErrorInput.focus();
+      }
+
+      return false;
+    }
 
     async function loadItemNames() {
       try {
@@ -459,34 +550,7 @@
       } catch (e) {
         console.error('ボタン名称の取得に失敗:', e);
       }
-      renderItemButtons();
       renderRowList();
-    }
-
-    function renderItemButtons() {
-      const container = document.getElementById('itemButtons');
-      container.innerHTML = '';
-      selectedItem = '';
-
-      items.forEach(itemName => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'item-btn';
-        btn.innerText = itemName;
-
-        btn.onclick = function() {
-          if (selectedItem === itemName) {
-            selectedItem = '';
-            btn.classList.remove('active');
-          } else {
-            document.querySelectorAll('#itemButtons .item-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            selectedItem = itemName;
-          }
-        };
-
-        container.appendChild(btn);
-      });
     }
 
     function hasEnigmaFrame(img) {
@@ -571,6 +635,7 @@
             if (clockMatch) {
               const hourVal = parseInt(clockMatch[1], 10);
               document.getElementById('hour').value = hourVal;
+              checkFutureDateWarning();
               detectedHourText = `時計 ${hourVal}時 を反映／`;
             }
           } catch (clockErr) {
@@ -590,7 +655,7 @@
           for (let slot = 1; slot <= 2; slot++) {
             nextRows.push({
               id: rowIdCounter++,
-              rank: `${reg.rank}位 (${slot}個目)`,
+              rank: `${reg.rank} (${slot}個目)`,
               previewUrl: rowPreviewUrl,
               name: '',
               selectedItem: ''
@@ -600,10 +665,10 @@
 
         entryRows = nextRows;
         renderRowList();
-        statusEl.innerText = `${detectedHourText}1〜3位を各2行（計${entryRows.length}行）抽出しました（${enigmaVisible ? 'エニグマ枠あり' : 'エニグマ枠なし'}）。`;
+        statusEl.innerText = `${detectedHourText}貢献トップ3を各2行（計${entryRows.length}行）抽出しました。`;
       } catch (err) {
         console.error(err);
-        statusEl.innerText = '画像の抽出に失敗しました。「＋ 空の行を追加」から手動で追加してください。';
+        statusEl.innerText = '画像の抽出に失敗しました。手動で追加してください。';
       } finally {
         event.target.value = '';
       }
@@ -669,6 +734,9 @@
         nameInput.placeholder = '名前を手入力';
         nameInput.oninput = (e) => {
           entryRows[index].name = e.target.value;
+          if (e.target.value.trim()) {
+            nameInput.classList.remove('input-error');
+          }
         };
         rowDiv.appendChild(nameInput);
 
@@ -704,6 +772,10 @@
     }
 
     function goToConfirmScreen() {
+      if (!validateSelectedRowsWithNames('input')) {
+        return;
+      }
+      checkFutureDateWarning();
       document.getElementById('inputScreen').style.display = 'none';
       document.getElementById('confirmScreen').style.display = 'block';
       renderConfirmScreen();
@@ -717,6 +789,7 @@
     }
 
     function renderConfirmScreen() {
+      checkFutureDateWarning();
       const msgEl = document.getElementById('confirmMessage');
       const listEl = document.getElementById('confirmList');
       const finalBtn = document.getElementById('finalConfirmBtn');
@@ -734,7 +807,7 @@
       if (missingNameCount > 0) {
         msgEl.innerText = `選択中の ${targetRows.length} 件のうち、名前が未入力の行が ${missingNameCount} 件あります。名前を入力して確定してください。`;
       } else {
-        msgEl.innerText = `選択された ${targetRows.length} 件を登録します。画像・名前・アイテムを確認して「この内容で確定登録」を押してください。`;
+        msgEl.innerText = `選択された ${targetRows.length} 件を登録します。日時・画像・名前・アイテムを確認して「この内容で確定登録」を押してください。`;
       }
 
       finalBtn.disabled = false;
@@ -788,12 +861,15 @@
           if (realIndex >= 0) {
             entryRows[realIndex].name = e.target.value;
           }
+          if (e.target.value.trim()) {
+            nameEdit.classList.remove('input-error');
+          }
           const stillMissing = entryRows.filter(r => r.selectedItem !== '' && !r.name.trim()).length;
           const currentTargets = entryRows.filter(r => r.selectedItem !== '');
           if (currentTargets.length > 0) {
             msgEl.innerText = stillMissing > 0
               ? `選択中の ${currentTargets.length} 件のうち、名前が未入力の行が ${stillMissing} 件あります。`
-              : `選択された ${currentTargets.length} 件を登録します。内容を確認して「この内容で確定登録」を押してください。`;
+              : `選択された ${currentTargets.length} 件を登録します。日時・内容を確認して「この内容で確定登録」を押してください。`;
           }
         };
         itemCard.appendChild(nameEdit);
@@ -803,6 +879,10 @@
     }
 
     async function executeConfirmedBatch() {
+      if (!validateSelectedRowsWithNames('confirm')) {
+        return;
+      }
+
       const m = document.getElementById('month').value;
       const d = document.getElementById('day').value;
       const h = document.getElementById('hour').value;
@@ -813,13 +893,6 @@
       if (targetRows.length === 0) {
         alert('登録対象の行がありません');
         return;
-      }
-
-      for (const r of targetRows) {
-        if (!r.name.trim()) {
-          alert('選択している行に名前が未入力のものがあります');
-          return;
-        }
       }
 
       const btn = document.getElementById('finalConfirmBtn');
@@ -843,7 +916,7 @@
           });
         }
 
-        alert(`${targetRows.length}件まとめて登録しました！`);
+        alert(`${targetRows.length}件登録しました！`);
         entryRows = [];
         goToInputScreen();
         renderRowList();
@@ -854,53 +927,6 @@
       } finally {
         btn.disabled = false;
         btn.innerText = 'この内容で確定登録';
-      }
-    }
-
-    async function submitData() {
-      const text2 = document.getElementById('text2').value.trim();
-      const m = document.getElementById('month').value;
-      const d = document.getElementById('day').value;
-      const h = document.getElementById('hour').value;
-      const selectedDate = `${m}月${d}日 ${h}時`;
-
-      if (!selectedItem) {
-        alert('アイテムを選択してください');
-        return;
-      }
-
-      if (!text2) {
-        alert('名前を入力してください');
-        return;
-      }
-
-      const btn = document.getElementById('submitBtn');
-      btn.disabled = true;
-      btn.innerText = '登録中...';
-
-      try {
-        await fetch(GAS_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'add',
-            text1: selectedItem,
-            text2: text2,
-            selectedDate: selectedDate
-          })
-        });
-        alert('登録しました！');
-
-        document.getElementById('text2').value = '';
-        document.querySelectorAll('#itemButtons .item-btn').forEach(b => b.classList.remove('active'));
-        selectedItem = '';
-      } catch (error) {
-        alert('エラーが発生しました');
-        console.error(error);
-      } finally {
-        btn.disabled = false;
-        btn.innerText = 'アイテム登録';
       }
     }
   </script>
