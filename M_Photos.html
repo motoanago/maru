@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>フォトフレームカメラ</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: #111;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      height: 100dvh;
+      overflow: hidden;
+      padding: 12px;
+    }
+
+    /* 縦固定（3:4比率）のカメラプレビュー枠 */
+    .camera-stage {
+      position: relative;
+      width: 100%;
+      max-width: 450px;
+      aspect-ratio: 3 / 4;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+    }
+
+    /* カメラ映像（枠いっぱいにフィット） */
+    #video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* 透過PNGオーバーレイ（右下に配置・横幅の約48%≒面積比で約1/4） */
+    #overlay {
+      position: absolute;
+      right: 3%;
+      bottom: 2%;
+      width: 48%;
+      aspect-ratio: 1 / 1;
+      object-fit: contain;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .controls {
+      width: 100%;
+      max-width: 450px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 8px;
+    }
+
+    #shutter-btn {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 4px solid #fff;
+      background: rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+    #shutter-btn:active {
+      transform: scale(0.92);
+      background: rgba(255, 255, 255, 0.6);
+    }
+
+    .hint {
+      font-size: 12px;
+      color: #ccc;
+      text-align: center;
+    }
+
+    /* 撮影後のプレビューモーダル */
+    #result-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 20px;
+      z-index: 100;
+    }
+    #result-modal.active {
+      display: flex;
+    }
+    #result-img {
+      max-width: 90%;
+      max-height: 70dvh;
+      border-radius: 8px;
+      border: 1px solid #444;
+    }
+    .modal-buttons {
+      display: flex;
+      gap: 12px;
+    }
+    .btn {
+      padding: 12px 20px;
+      border-radius: 8px;
+      border: none;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: #0a84ff;
+      color: #fff;
+    }
+    .btn-secondary {
+      background: #333;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="camera-stage" id="stage">
+    <video id="video" playsinline autoplay muted></video>
+    <!-- maru/photos/IMG_8611.png を読み込み -->
+    <img id="overlay" src="./photos/IMG_8611.png" alt="オーバーレイ画像" />
+  </div>
+
+  <div class="controls">
+    <button id="shutter-btn" aria-label="撮影"></button>
+    <p class="hint" id="status-text">背面カメラ起動中...</p>
+  </div>
+
+  <!-- 撮影結果確認・保存モーダル -->
+  <div id="result-modal">
+    <img id="result-img" alt="撮影画像" />
+    <p class="hint">iPhoneは「画像を保存」、または画像を長押しでも保存できます</p>
+    <div class="modal-buttons">
+      <button class="btn btn-secondary" id="retake-btn">撮り直す</button>
+      <button class="btn btn-primary" id="save-btn">保存 / 共有</button>
+    </div>
+  </div>
+
+  <!-- 合成用の非表示Canvas -->
+  <canvas id="canvas" style="display: none;"></canvas>
+
+  <script>
+    const video = document.getElementById("video");
+    const overlayImg = document.getElementById("overlay");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const shutterBtn = document.getElementById("shutter-btn");
+    const statusText = document.getElementById("status-text");
+    const resultModal = document.getElementById("result-modal");
+    const resultImg = document.getElementById("result-img");
+    const retakeBtn = document.getElementById("retake-btn");
+    const saveBtn = document.getElementById("save-btn");
+
+    let latestBlob = null;
+
+    // 1. 背面カメラの起動（縦向き高解像度をリクエスト）
+    async function startCamera() {
+      try {
+        const constraints = {
+          audio: false,
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1440 },
+            height: { ideal: 1920 }
+          }
+        };
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        video.srcObject = stream;
+        statusText.textContent = "シャッターボタンで撮影";
+      } catch (err) {
+        console.error(err);
+        statusText.textContent = "カメラの起動に失敗しました（HTTPS・権限を確認してください）";
+      }
+    }
+
+    // 2. 撮影して合成画像を生成
+    shutterBtn.addEventListener("click", () => {
+      if (!video.videoWidth || !video.videoHeight) return;
+
+      const outW = 1500;
+      const outH = 2000;
+      canvas.width = outW;
+      canvas.height = outH;
+
+      const videoRatio = video.videoWidth / video.videoHeight;
+      const targetRatio = outW / outH;
+      let sx = 0, sy = 0, sWidth = video.videoWidth, sHeight = video.videoHeight;
+
+      if (videoRatio > targetRatio) {
+        sWidth = video.videoHeight * targetRatio;
+        sx = (video.videoWidth - sWidth) / 2;
+      } else {
+        sHeight = video.videoWidth / targetRatio;
+        sy = (video.videoHeight - sHeight) / 2;
+      }
+
+      ctx.clearRect(0, 0, outW, outH);
+      ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, outW, outH);
+
+      // IMG_8611.png（1500x1500）を右下に合成
+      if (overlayImg.complete && overlayImg.naturalWidth > 0) {
+        const overlaySize = outW * 0.48;
+        const marginRight = outW * 0.03;
+        const marginBottom = outH * 0.02;
+        const dx = outW - overlaySize - marginRight;
+        const dy = outH - overlaySize - marginBottom;
+
+        ctx.drawImage(overlayImg, dx, dy, overlaySize, overlaySize);
+      }
+
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        latestBlob = blob;
+        const url = URL.createObjectURL(blob);
+        resultImg.src = url;
+        resultModal.classList.add("active");
+      }, "image/png");
+    });
+
+    // 3. 保存処理
+    saveBtn.addEventListener("click", async () => {
+      if (!latestBlob) return;
+      const fileName = `photo_${Date.now()}.png`;
+      const file = new File([latestBlob], fileName, { type: "image/png" });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: "記念撮影"
+          });
+          return;
+        } catch (err) {
+          if (err.name === "AbortError") return;
+        }
+      }
+
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(latestBlob);
+      a.download = fileName;
+      a.click();
+    });
+
+    retakeBtn.addEventListener("click", () => {
+      resultModal.classList.remove("active");
+    });
+
+    startCamera();
+  </script>
+</body>
+</html>
