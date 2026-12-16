@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>フォトフレームカメラ</title>
-  <!-- 透過PNGを優先先読み -->
   <link rel="preload" as="image" href="./photos/IMG_8611.png" />
   <style>
     * {
@@ -20,20 +19,22 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      height: 100dvh;
-      overflow: hidden;
-      padding: 12px;
+      min-height: 100dvh;
+      padding: 10px 12px;
+      gap: 8px;
     }
 
+    /* 縦長カメラプレビュー枠（3:4） */
     .camera-stage {
       position: relative;
       width: 100%;
-      max-width: 450px;
+      max-width: 420px;
       aspect-ratio: 3 / 4;
       background: #000;
       border-radius: 12px;
       overflow: hidden;
       box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+      touch-action: none; /* 指ドラッグ・ピンチ時のブラウザスクロール/ズームを防止 */
     }
 
     #video {
@@ -41,37 +42,72 @@
       height: 100%;
       object-fit: cover;
       display: block;
+      pointer-events: none;
     }
 
+    /* 透過PNGオーバーレイ（JSから left / top / width をリアルタイム更新） */
     #overlay {
       position: absolute;
-      right: 3%;
-      bottom: 2%;
-      width: 48%;
-      aspect-ratio: 1 / 1;
-      object-fit: contain;
+      left: 52%;
+      top: 71%;
+      width: 45%;
+      height: auto;
       pointer-events: none;
       user-select: none;
-      opacity: 0;
-      transition: opacity 0.15s ease;
+      -webkit-user-select: none;
     }
-    #overlay.ready {
-      opacity: 1;
+
+    /* サイズ・位置調整パネル（微調整用） */
+    .adjust-panel {
+      width: 100%;
+      max-width: 420px;
+      background: #1c1c1e;
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12px;
+    }
+    .slider-row {
+      display: grid;
+      grid-template-columns: 64px 1fr 44px;
+      align-items: center;
+      gap: 8px;
+    }
+    .slider-row input[type="range"] {
+      width: 100%;
+      accent-color: #0a84ff;
+    }
+    .panel-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 2px;
+    }
+    .reset-btn {
+      background: #2c2c2e;
+      color: #fff;
+      border: 1px solid #444;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11px;
+      cursor: pointer;
     }
 
     .controls {
       width: 100%;
-      max-width: 450px;
+      max-width: 420px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
-      padding-bottom: 8px;
+      gap: 6px;
+      padding-bottom: 4px;
     }
 
     #shutter-btn {
-      width: 72px;
-      height: 72px;
+      width: 68px;
+      height: 68px;
       border-radius: 50%;
       border: 4px solid #fff;
       background: rgba(255, 255, 255, 0.25);
@@ -84,11 +120,12 @@
     }
 
     .hint {
-      font-size: 12px;
+      font-size: 11px;
       color: #ccc;
       text-align: center;
     }
 
+    /* 撮影結果モーダル */
     #result-modal {
       position: fixed;
       inset: 0;
@@ -139,9 +176,32 @@
     <img id="overlay" src="./photos/IMG_8611.png" alt="オーバーレイ画像" decoding="async" />
   </div>
 
+  <!-- 画像サイズ・位置スライダー（微調整用） -->
+  <div class="adjust-panel">
+    <div class="slider-row">
+      <span>サイズ</span>
+      <input id="size-slider" type="range" min="15" max="120" step="0.5" value="45" />
+      <span id="size-val">45%</span>
+    </div>
+    <div class="slider-row">
+      <span>左右位置</span>
+      <input id="x-slider" type="range" min="0" max="100" step="0.5" value="96" />
+      <span id="x-val">96%</span>
+    </div>
+    <div class="slider-row">
+      <span>上下位置</span>
+      <input id="y-slider" type="range" min="0" max="100" step="0.5" value="97" />
+      <span id="y-val">97%</span>
+    </div>
+    <div class="panel-footer">
+      <span class="hint">1本指で移動・2本指でピンチ拡大縮小（半分はみ出し可）</span>
+      <button type="button" class="reset-btn" id="reset-btn">右下に戻す</button>
+    </div>
+  </div>
+
   <div class="controls">
     <button id="shutter-btn" aria-label="撮影"></button>
-    <p class="hint" id="status-text">準備中...</p>
+    <p class="hint" id="status-text">背面カメラ起動中...</p>
   </div>
 
   <div id="result-modal">
@@ -156,10 +216,20 @@
   <canvas id="canvas" style="display: none;"></canvas>
 
   <script>
+    const stage = document.getElementById("stage");
     const video = document.getElementById("video");
     const overlayImg = document.getElementById("overlay");
     const canvas = document.getElementById("canvas");
     const ctx = canvas.getContext("2d");
+
+    const sizeSlider = document.getElementById("size-slider");
+    const xSlider = document.getElementById("x-slider");
+    const ySlider = document.getElementById("y-slider");
+    const sizeVal = document.getElementById("size-val");
+    const xVal = document.getElementById("x-val");
+    const yVal = document.getElementById("y-val");
+    const resetBtn = document.getElementById("reset-btn");
+
     const shutterBtn = document.getElementById("shutter-btn");
     const statusText = document.getElementById("status-text");
     const resultModal = document.getElementById("result-modal");
@@ -169,21 +239,222 @@
 
     let latestBlob = null;
 
-    // 透過PNGのデコード完了を待って表示
-    async function prepareOverlay() {
-      try {
-        if (overlayImg.decode) {
-          await overlayImg.decode();
-        }
-      } catch (e) {
-        // decode非対応または失敗時もonloadにフォールバック
-      }
-      overlayImg.classList.add("ready");
+    // 縦長カメラ出力サイズ（3:4 固定）
+    const OUT_W = 1080;
+    const OUT_H = 1440;
+
+    // 半分まで枠外にはみ出せる可動範囲係数（0.5 = 画像の半分まで枠外に出られる）
+    const OVERFLOW_RATIO = 0.5;
+    const MIN_SIZE_PCT = 15;
+    const MAX_SIZE_PCT = 120;
+
+    const INITIAL_STATE = {
+      sizePct: 45,
+      xPct: 96,
+      yPct: 97
+    };
+
+    const state = { ...INITIAL_STATE };
+
+    function clamp(val, min, max) {
+      return Math.min(max, Math.max(min, val));
     }
 
-    // 背面カメラの起動（起動速度優先のideal指定）
+    // プレビューと合成の両方で使う「描画矩形（canvasW, canvasH 基準）」を計算
+    function getOverlayRect(canvasW, canvasH) {
+      const ratio = (overlayImg.naturalWidth && overlayImg.naturalHeight)
+        ? overlayImg.naturalHeight / overlayImg.naturalWidth
+        : 1;
+
+      const drawW = canvasW * (state.sizePct / 100);
+      const drawH = drawW * ratio;
+
+      const minX = -(drawW * OVERFLOW_RATIO);
+      const maxX = canvasW - drawW * (1 - OVERFLOW_RATIO);
+
+      const minY = -(drawH * OVERFLOW_RATIO);
+      const maxY = canvasH - drawH * (1 - OVERFLOW_RATIO);
+
+      const tX = clamp(state.xPct, 0, 100) / 100;
+      const tY = clamp(state.yPct, 0, 100) / 100;
+
+      const dx = minX + (maxX - minX) * tX;
+      const dy = minY + (maxY - minY) * tY;
+
+      return { dx, dy, drawW, drawH };
+    }
+
+    // プレビュー画像およびスライダー表示に現在の状態を反映
+    function applyOverlayPreview() {
+      state.sizePct = clamp(state.sizePct, MIN_SIZE_PCT, MAX_SIZE_PCT);
+      state.xPct = clamp(state.xPct, 0, 100);
+      state.yPct = clamp(state.yPct, 0, 100);
+
+      const displaySize = Number(state.sizePct.toFixed(1));
+      const displayX = Number(state.xPct.toFixed(1));
+      const displayY = Number(state.yPct.toFixed(1));
+
+      sizeVal.textContent = `${displaySize}%`;
+      xVal.textContent = `${displayX}%`;
+      yVal.textContent = `${displayY}%`;
+
+      sizeSlider.value = displaySize;
+      xSlider.value = displayX;
+      ySlider.value = displayY;
+
+      const virtualH = 100 * (OUT_H / OUT_W);
+      const rect = getOverlayRect(100, virtualH);
+
+      overlayImg.style.width = `${state.sizePct}%`;
+      overlayImg.style.left = `${rect.dx}%`;
+      overlayImg.style.top = `${(rect.dy / virtualH) * 100}%`;
+    }
+
+    // --- 指ドラッグ＆ピンチ操作（Pointer Events） ---
+    const activePointers = new Map(); // pointerId -> { x, y }
+    let gestureMode = null; // 'drag' | 'pinch' | null
+    let dragStart = null; // { pointerX, pointerY, startXPct, startYPct }
+    let pinchStart = null; // { dist, startSizePct, centerX, centerY, startXPct, startYPct }
+
+    function getPointerList() {
+      return Array.from(activePointers.values());
+    }
+
+    function getDistance(p1, p2) {
+      return Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    }
+
+    function getMidpoint(p1, p2) {
+      return { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+    }
+
+    function beginGestureFromCurrentPointers() {
+      const pts = getPointerList();
+      if (pts.length === 1) {
+        gestureMode = "drag";
+        dragStart = {
+          pointerX: pts[0].x,
+          pointerY: pts[0].y,
+          startXPct: state.xPct,
+          startYPct: state.yPct
+        };
+        pinchStart = null;
+      } else if (pts.length >= 2) {
+        gestureMode = "pinch";
+        const mid = getMidpoint(pts[0], pts[1]);
+        pinchStart = {
+          dist: Math.max(10, getDistance(pts[0], pts[1])),
+          startSizePct: state.sizePct,
+          centerX: mid.x,
+          centerY: mid.y,
+          startXPct: state.xPct,
+          startYPct: state.yPct
+        };
+        dragStart = null;
+      } else {
+        gestureMode = null;
+        dragStart = null;
+        pinchStart = null;
+      }
+    }
+
+    stage.addEventListener("pointerdown", (e) => {
+      stage.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      beginGestureFromCurrentPointers();
+    });
+
+    stage.addEventListener("pointermove", (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      const stageRect = stage.getBoundingClientRect();
+      if (!stageRect.width || !stageRect.height) return;
+
+      const pts = getPointerList();
+
+      if (gestureMode === "drag" && pts.length === 1 && dragStart) {
+        const deltaPxX = pts[0].x - dragStart.pointerX;
+        const deltaPxY = pts[0].y - dragStart.pointerY;
+
+        // 現在の画像サイズに対する可動ピクセル幅・高さを算出
+        const ratio = (overlayImg.naturalWidth && overlayImg.naturalHeight)
+          ? overlayImg.naturalHeight / overlayImg.naturalWidth
+          : 1;
+        const drawW = stageRect.width * (state.sizePct / 100);
+        const drawH = drawW * ratio;
+
+        const spanX = stageRect.width * (1 - 2 * OVERFLOW_RATIO) + drawW * (2 * OVERFLOW_RATIO - 1);
+        const spanY = stageRect.height * (1 - 2 * OVERFLOW_RATIO) + drawH * (2 * OVERFLOW_RATIO - 1);
+
+        // spanX / spanY が非常に小さい場合のゼロ除算ガード
+        const effectiveSpanX = Math.max(20, stageRect.width - drawW * (1 - 2 * OVERFLOW_RATIO));
+        const effectiveSpanY = Math.max(20, stageRect.height - drawH * (1 - 2 * OVERFLOW_RATIO));
+
+        state.xPct = dragStart.startXPct + (deltaPxX / effectiveSpanX) * 100;
+        state.yPct = dragStart.startYPct + (deltaPxY / effectiveSpanY) * 100;
+        applyOverlayPreview();
+      } else if (gestureMode === "pinch" && pts.length >= 2 && pinchStart) {
+        const currentDist = getDistance(pts[0], pts[1]);
+        const scaleFactor = currentDist / pinchStart.dist;
+        state.sizePct = clamp(pinchStart.startSizePct * scaleFactor, MIN_SIZE_PCT, MAX_SIZE_PCT);
+
+        // ピンチ中心の移動量もあわせて反映
+        const mid = getMidpoint(pts[0], pts[1]);
+        const deltaMidX = mid.x - pinchStart.centerX;
+        const deltaMidY = mid.y - pinchStart.centerY;
+
+        const ratio = (overlayImg.naturalWidth && overlayImg.naturalHeight)
+          ? overlayImg.naturalHeight / overlayImg.naturalWidth
+          : 1;
+        const drawW = stageRect.width * (state.sizePct / 100);
+        const drawH = drawW * ratio;
+
+        const effectiveSpanX = Math.max(20, stageRect.width - drawW * (1 - 2 * OVERFLOW_RATIO));
+        const effectiveSpanY = Math.max(20, stageRect.height - drawH * (1 - 2 * OVERFLOW_RATIO));
+
+        state.xPct = pinchStart.startXPct + (deltaMidX / effectiveSpanX) * 100;
+        state.yPct = pinchStart.startYPct + (deltaMidY / effectiveSpanY) * 100;
+        applyOverlayPreview();
+      }
+    });
+
+    function handlePointerEnd(e) {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.delete(e.pointerId);
+        beginGestureFromCurrentPointers();
+      }
+    }
+
+    stage.addEventListener("pointerup", handlePointerEnd);
+    stage.addEventListener("pointercancel", handlePointerEnd);
+
+    // スライダー操作
+    sizeSlider.addEventListener("input", () => {
+      state.sizePct = Number(sizeSlider.value);
+      applyOverlayPreview();
+    });
+    xSlider.addEventListener("input", () => {
+      state.xPct = Number(xSlider.value);
+      applyOverlayPreview();
+    });
+    ySlider.addEventListener("input", () => {
+      state.yPct = Number(ySlider.value);
+      applyOverlayPreview();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      state.sizePct = INITIAL_STATE.sizePct;
+      state.xPct = INITIAL_STATE.xPct;
+      state.yPct = INITIAL_STATE.yPct;
+      applyOverlayPreview();
+    });
+
+    overlayImg.addEventListener("load", applyOverlayPreview);
+    applyOverlayPreview();
+
+    // 背面カメラ起動
     async function startCamera() {
-      prepareOverlay();
       try {
         const constraints = {
           audio: false,
@@ -204,37 +475,46 @@
       }
     }
 
+    // 撮影して合成画像を生成
     shutterBtn.addEventListener("click", () => {
       if (!video.videoWidth || !video.videoHeight) return;
 
-      const outW = 1500;
-      const outH = 2000;
-      canvas.width = outW;
-      canvas.height = outH;
+      canvas.width = OUT_W;
+      canvas.height = OUT_H;
 
-      const videoRatio = video.videoWidth / video.videoHeight;
-      const targetRatio = outW / outH;
-      let sx = 0, sy = 0, sWidth = video.videoWidth, sHeight = video.videoHeight;
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const sourceIsLandscape = vw > vh;
+      const effW = sourceIsLandscape ? vh : vw;
+      const effH = sourceIsLandscape ? vw : vh;
 
-      if (videoRatio > targetRatio) {
-        sWidth = video.videoHeight * targetRatio;
-        sx = (video.videoWidth - sWidth) / 2;
+      const targetRatio = OUT_W / OUT_H;
+      const effRatio = effW / effH;
+
+      let sx = 0, sy = 0, sWidth = vw, sHeight = vh;
+
+      if (!sourceIsLandscape) {
+        if (effRatio > targetRatio) {
+          sWidth = vh * targetRatio;
+          sx = (vw - sWidth) / 2;
+        } else {
+          sHeight = vw / targetRatio;
+          sy = (vh - sHeight) / 2;
+        }
       } else {
-        sHeight = video.videoWidth / targetRatio;
-        sy = (video.videoHeight - sHeight) / 2;
+        const desiredWidthInLandscape = vh * targetRatio;
+        sWidth = Math.min(vw, desiredWidthInLandscape);
+        sHeight = vh;
+        sx = (vw - sWidth) / 2;
+        sy = 0;
       }
 
-      ctx.clearRect(0, 0, outW, outH);
-      ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, outW, outH);
+      ctx.clearRect(0, 0, OUT_W, OUT_H);
+      ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, OUT_W, OUT_H);
 
-      if (overlayImg.complete && overlayImg.naturalWidth > 0) {
-        const overlaySize = outW * 0.48;
-        const marginRight = outW * 0.03;
-        const marginBottom = outH * 0.02;
-        const dx = outW - overlaySize - marginRight;
-        const dy = outH - overlaySize - marginBottom;
-
-        ctx.drawImage(overlayImg, dx, dy, overlaySize, overlaySize);
+      if (overlayImg.complete && overlayImg.naturalWidth > 0 && overlayImg.naturalHeight > 0) {
+        const { dx, dy, drawW, drawH } = getOverlayRect(OUT_W, OUT_H);
+        ctx.drawImage(overlayImg, dx, dy, drawW, drawH);
       }
 
       canvas.toBlob((blob) => {
@@ -246,6 +526,7 @@
       }, "image/png");
     });
 
+    // 保存処理
     saveBtn.addEventListener("click", async () => {
       if (!latestBlob) return;
       const fileName = `photo_${Date.now()}.png`;
