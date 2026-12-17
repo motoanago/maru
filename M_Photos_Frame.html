@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>アイコンづくりカメラ</title>
+  <link rel="preload" as="image" href="./photos/2027HB.png" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: #141416;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 100dvh;
+      padding: 10px 12px 14px;
+      gap: 8px;
+    }
+
+    /* 上部のやさしい案内バナー */
+    .guide-banner {
+      width: 100%;
+      max-width: 440px;
+      background: #23262f;
+      border-left: 5px solid #4da3ff;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #f2f4f8;
+    }
+
+    /* 正方形プレビュー枠（1:1） */
+    .camera-stage {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      aspect-ratio: 1 / 1;
+      background: #000;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid #3a3d46;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      touch-action: none;
+    }
+
+    /* 第1層：カメラ映像 / 背面写真 */
+    #video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+      position: relative;
+      z-index: 1;
+    }
+
+    #bg-photo {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: auto;
+      display: none;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      z-index: 1;
+    }
+
+    /* 第2層：透過PNGオーバーレイ */
+    #overlay {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 50%;
+      height: auto;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      z-index: 2;
+    }
+
+    /* 第3層：最前面テキスト */
+    #text-layer {
+      position: absolute;
+      left: 50%;
+      top: 82%;
+      transform: translate(-50%, -50%);
+      color: #111111;
+      white-space: pre-wrap;
+      text-align: center;
+      line-height: 1.25;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      z-index: 3;
+      display: none;
+      max-width: 92%;
+    }
+
+    /* 操作ボタン行（押しやすい大きさに） */
+    .action-bar {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      gap: 8px;
+    }
+    .action-btn {
+      flex: 1;
+      background: #2c2f38;
+      color: #ffffff;
+      border: 1px solid #555a66;
+      border-radius: 10px;
+      padding: 11px 8px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      text-align: center;
+    }
+    .action-btn.primary {
+      background: #1a73e8;
+      border-color: #4da3ff;
+    }
+    .action-btn.active-toggle {
+      background: #2ea043;
+      border-color: #56d364;
+      color: #ffffff;
+    }
+
+    /* 文字入力＆飾りボックス */
+    .text-editor-box {
+      display: none;
+      width: 100%;
+      max-width: 440px;
+      background: #1e2128;
+      border: 1px solid #454a56;
+      border-radius: 12px;
+      padding: 12px;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .text-editor-box.open {
+      display: flex;
+    }
+    .box-caption {
+      font-size: 12px;
+      color: #cfd5e0;
+      line-height: 1.4;
+    }
+    .text-input-row {
+      display: flex;
+      gap: 8px;
+    }
+    #text-input {
+      flex: 1;
+      background: #2c303a;
+      color: #ffffff;
+      border: 1px solid #636a78;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 16px;
+    }
+    .clear-text-btn {
+      background: #3a2628;
+      color: #ff8585;
+      border: 1px solid #7a4448;
+      border-radius: 8px;
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .style-options-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    #font-select {
+      flex: 1;
+      min-width: 140px;
+      background: #2c303a;
+      color: #ffffff;
+      border: 1px solid #636a78;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+    .style-chip {
+      background: #2c303a;
+      color: #e6eaf0;
+      border: 1px solid #636a78;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .style-chip.active {
+      background: #1a73e8;
+      color: #ffffff;
+      border-color: #6ab0ff;
+      font-weight: bold;
+    }
+    .outline-row {
+      display: grid;
+      grid-template-columns: 78px 1fr 52px;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .outline-row input[type="range"] {
+      width: 100%;
+      height: 24px;
+      accent-color: #4da3ff;
+    }
+
+    /* どれを動かすか選ぶボタン */
+    .target-tabs {
+      display: none;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .target-tabs.active {
+      display: flex;
+    }
+    .tab-btn {
+      flex: 1;
+      background: #2c2f38;
+      color: #d8dde6;
+      border: 1px solid #555a66;
+      border-radius: 8px;
+      padding: 8px 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #1a73e8;
+      color: #ffffff;
+      border-color: #6ab0ff;
+      font-weight: bold;
+    }
+
+    /* 大きさ・位置調整パネル */
+    .adjust-panel {
+      width: 100%;
+      max-width: 440px;
+      background: #1e2128;
+      border: 1px solid #353942;
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 13px;
+    }
+    .slider-row {
+      display: grid;
+      grid-template-columns: 78px 1fr 52px;
+      align-items: center;
+      gap: 8px;
+    }
+    .slider-row input[type="range"] {
+      width: 100%;
+      height: 24px;
+      accent-color: #4da3ff;
+    }
+    .panel-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .reset-btn {
+      background: #2e323c;
+      color: #ffffff;
+      border: 1px solid #636a78;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* 撮影・作成ボタンエリア */
+    .controls {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding-bottom: 4px;
+    }
+
+    .shutter-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    #shutter-btn {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 4px solid #ffffff;
+      background: #1a73e8;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+      box-shadow: 0 4px 14px rgba(26, 115, 232, 0.5);
+    }
+    #shutter-btn:active {
+      transform: scale(0.92);
+    }
+    .shutter-label {
+      font-size: 15px;
+      font-weight: bold;
+      color: #ffffff;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: #cfd5e0;
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    /* できあがり確認モーダル */
+    #result-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.94);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 20px;
+      z-index: 100;
+    }
+    #result-modal.active {
+      display: flex;
+    }
+    #result-img {
+      max-width: 88%;
+      max-height: 64dvh;
+      border-radius: 10px;
+      border: 2px solid #555;
+    }
+    .modal-buttons {
+      display: flex;
+      gap: 12px;
+    }
+    .btn {
+      padding: 13px 22px;
+      border-radius: 10px;
+      border: none;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: #1a73e8;
+      color: #ffffff;
+    }
+    .btn-secondary {
+      background: #3a3d46;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- わかりやすい使い方案内 -->
+  <div class="guide-banner">
+    <strong>使い方：</strong>
+    ①「写真を選ぶ」で写真を入れる（またはそのままカメラ撮影） → ②必要なら「文字を入れる」 → ③下の丸いボタンでアイコン完成！<br />
+    ※指でなぞって移動、2本指で広げたり縮めたりできます。うまくいかない時は下のつまみ（スライダー）でも動かせます。
+  </div>
+
+  <!-- 正方形プレビュー枠（3層：背面 → 透過画像 → 文字） -->
+  <div class="camera-stage" id="stage">
+    <video id="video" playsinline autoplay muted></video>
+    <img id="bg-photo" alt="選んだ写真" />
+    <img id="overlay" src="./photos/2027HB.png" alt="飾り画像" decoding="async" />
+    <div id="text-layer"></div>
+  </div>
+
+  <!-- 写真を選ぶ・カメラに戻す・文字を入れるボタン -->
+  <div class="action-bar">
+    <input type="file" id="photo-input" accept="image/*" style="display: none;" />
+    <button type="button" class="action-btn primary" id="pick-photo-btn">写真を選ぶ</button>
+    <button type="button" class="action-btn" id="use-camera-btn" style="display: none;">カメラに戻す</button>
+    <button type="button" class="action-btn" id="toggle-text-box-btn">文字を入れる</button>
+  </div>
+
+  <!-- 文字入力＆書体・太字・白フチ設定ボックス -->
+  <div class="text-editor-box" id="text-editor-box">
+    <p class="box-caption">お名前やメッセージを入力すると、いちばん前に表示されます（空欄にすると消えます）。</p>
+    <div class="text-input-row">
+      <input type="text" id="text-input" placeholder="例：田中 花子 / 改行は \n" />
+      <button type="button" class="clear-text-btn" id="clear-text-btn">消す</button>
+    </div>
+    <div class="style-options-row">
+      <select id="font-select" aria-label="文字の形">
+        <option value="gothic">ゴシック体（すっきり）</option>
+        <option value="mincho">明朝体（上品・和風）</option>
+        <option value="round">丸ゴシック体（やさしい）</option>
+      </select>
+      <button type="button" class="style-chip active" id="bold-toggle-btn">太字にする</button>
+      <button type="button" class="style-chip active" id="white-outline-btn">白フチをつける</button>
+    </div>
+    <div class="outline-row">
+      <span>白フチの太さ</span>
+      <input id="outline-slider" type="range" min="0" max="16" step="0.5" value="6" />
+      <span id="outline-val">6px</span>
+    </div>
+  </div>
+
+  <!-- 大きさ・位置調整パネル -->
+  <div class="adjust-panel">
+    <div class="target-tabs" id="target-tabs">
+      <button type="button" class="tab-btn active" data-target="overlay">① 飾り画像を動かす</button>
+      <button type="button" class="tab-btn" data-target="bg" id="tab-bg">② 選んだ写真を動かす</button>
+      <button type="button" class="tab-btn" data-target="text" id="tab-text">③ 文字を動かす</button>
+    </div>
+
+    <div class="slider-row">
+      <span id="size-label">大きさ</span>
+      <input id="size-slider" type="range" min="15" max="250" step="0.5" value="50" />
+      <span id="size-val">50%</span>
+    </div>
+    <div class="slider-row">
+      <span>左右の位置</span>
+      <input id="x-slider" type="range" min="0" max="100" step="0.5" value="50" />
+      <span id="x-val">50%</span>
+    </div>
+    <div class="slider-row">
+      <span>上下の位置</span>
+      <input id="y-slider" type="range" min="0" max="100" step="0.5" value="50" />
+      <span id="y-val">50%</span>
+    </div>
+    <div class="panel-footer">
+      <span class="hint">つまみを左右に動かすと調整できます</span>
+      <button type="button" class="reset-btn" id="reset-btn">最初の位置に戻す</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="shutter-wrap">
+      <button id="shutter-btn" aria-label="撮影してアイコンをつくる"></button>
+      <span class="shutter-label">← 丸いボタンを押して完成！</span>
+    </div>
+    <p class="hint" id="status-text">カメラを準備しています...</p>
+  </div>
+
+  <div id="result-modal">
+    <img id="result-img" alt="できあがったアイコン" />
+    <p class="hint">「保存 / 共有」を押すか、画像を長押しすると写真に保存できます</p>
+    <div class="modal-buttons">
+      <button class="btn btn-secondary" id="retake-btn">やり直す</button>
+      <button class="btn btn-primary" id="save-btn">保存 / 共有</button>
+    </div>
+  </div>
+
+  <canvas id="canvas" style="display: none;"></canvas>
+
+  <script>
+    const stage = document.getElementById("stage");
+    const video = document.getElementById("video");
+    const bgPhotoImg = document.getElementById("bg-photo");
+    const overlayImg = document.getElementById("overlay");
+    const textLayer = document.getElementById("text-layer");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const photoInput = document.getElementById("photo-input");
+    const pickPhotoBtn = document.getElementById("pick-photo-btn");
+    const useCameraBtn = document.getElementById("use-camera-btn");
+    const toggleTextBoxBtn = document.getElementById("toggle-text-box-btn");
+    const textEditorBox = document.getElementById("text-editor-box");
+    const textInput = document.getElementById("text-input");
+    const clearTextBtn = document.getElementById("clear-text-btn");
+    const fontSelect = document.getElementById("font-select");
+    const boldToggleBtn = document.getElementById("bold-toggle-btn");
+    const whiteOutlineBtn = document.getElementById("white-outline-btn");
+    const outlineSlider = document.getElementById("outline-slider");
+    const outlineVal = document.getElementById("outline-val");
+
+    const targetTabs = document.getElementById("target-tabs");
+    const tabBtns = document.querySelectorAll(".tab-btn");
+    const tabBg = document.getElementById("tab-bg");
+    const tabText = document.getElementById("tab-text");
+
+    const sizeLabel = document.getElementById("size-label");
+    const sizeSlider = document.getElementById("size-slider");
+    const xSlider = document.getElementById("x-slider");
+    const ySlider = document.getElementById("y-slider");
+    const sizeVal = document.getElementById("size-val");
+    const xVal = document.getElementById("x-val");
+    const yVal = document.getElementById("y-val");
+    const resetBtn = document.getElementById("reset-btn");
+
+    const shutterBtn = document.getElementById("shutter-btn");
+    const statusText = document.getElementById("status-text");
+    const resultModal = document.getElementById("result-modal");
+    const resultImg = document.getElementById("result-img");
+    const retakeBtn = document.getElementById("retake-btn");
+    const saveBtn = document.getElementById("save-btn");
+
+    let latestBlob = null;
+    let usePhotoMode = false;
+    let activeTarget = "overlay";
+
+    const OUT_W = 1500;
+    const OUT_H = 1500;
+
+    const FONT_MAP = {
+      gothic: '"Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif',
+      mincho: '"Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", serif',
+      round: '"Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif'
+    };
+
+    const INITIAL_TEXT = {
+      content: "",
+      fontKey: "gothic",
+      bold: true,
+      whiteOutline: true,
+      outlineWidth1500: 14,
+      fontSize1500: 96,
+      xPct: 50,
+      yPct: 84,
+      minSize: 24,
+      maxSize: 280
+    };
+
+    const textState = { ...INITIAL_TEXT };
+
+    const INITIAL_OVERLAY = {
+      sizePct: 50,
+      xPct: 50,
+      yPct: 50,
+      minSize: 15,
+      maxSize: 150,
+      overflowRatio: 0.5
+    };
+
+    const INITIAL_BG = {
+      sizePct: 100,
+      xPct: 50,
+      yPct: 50,
+      minSize: 50,
+      maxSize: 300,
+      overflowRatio: 0.5
+    };
+
+    const layerStates = {
+      overlay: { ...INITIAL_OVERLAY },
+      bg: { ...INITIAL_BG }
+    };
+
+    function clamp(val, min, max) {
+      return Math.min(max, Math.max(min, val));
+    }
+
+    function refreshTabsVisibility() {
+      const hasText = textState.content.trim().length > 0;
+      tabBg.style.display = usePhotoMode ? "block" : "none";
+      tabText.style.display = hasText ? "block" : "none";
+
+      const visibleCount = (usePhotoMode ? 1 : 0) + (hasText ? 1 : 0) + 1;
+      targetTabs.classList.toggle("active", visibleCount >= 2);
+
+      if (activeTarget === "bg" && !usePhotoMode) {
+        activeTarget = "overlay";
+      }
+      if (activeTarget === "text" && !hasText) {
+        activeTarget = "overlay";
+      }
+      tabBtns.forEach((b) => b.classList.toggle("active", b.dataset.target === activeTarget));
+    }
+
+    function getImageElement(target) {
+      return target === "bg" ? bgPhotoImg : overlayImg;
+    }
+
+    function getLayerRect(target, canvasW, canvasH) {
+      const img = getImageElement(target);
+      const st = layerStates[target];
+
+      const ratio = (img.naturalWidth && img.naturalHeight)
+        ? img.naturalHeight / img.naturalWidth
+        : 1;
+
+      const drawW = canvasW * (st.sizePct / 100);
+      const drawH = drawW * ratio;
+
+      const minX = -(drawW * st.overflowRatio);
+      const maxX = canvasW - drawW * (1 - st.overflowRatio);
+
+      const minY = -(drawH * st.overflowRatio);
+      const maxY = canvasH - drawH * (1 - st.overflowRatio);
+
+      const tX = clamp(st.xPct, 0, 100) / 100;
+      const tY = clamp(st.yPct, 0, 100) / 100;
+
+      const dx = minX + (maxX - minX) * tX;
+      const dy = minY + (maxY - minY) * tY;
+
+      return { dx, dy, drawW, drawH };
+    }
+
+    function applyLayerStyle(target) {
+      const img = getImageElement(target);
+      const st = layerStates[target];
+      st.sizePct = clamp(st.sizePct, st.minSize, st.maxSize);
+      st.xPct = clamp(st.xPct, 0, 100);
+      st.yPct = clamp(st.yPct, 0, 100);
+
+      const rect = getLayerRect(target, 100, 100);
+      img.style.width = `${st.sizePct}%`;
+      img.style.left = `${rect.dx}%`;
+      img.style.top = `${rect.dy}%`;
+    }
+
+    function applyTextStyle() {
+      const hasText = textState.content.trim().length > 0;
+      if (!hasText) {
+        textLayer.style.display = "none";
+        return;
+      }
+
+      textState.fontSize1500 = clamp(textState.fontSize1500, textState.minSize, textState.maxSize);
+      textState.xPct = clamp(textState.xPct, 0, 100);
+      textState.yPct = clamp(textState.yPct, 0, 100);
+
+      const stageW = stage.clientWidth || 440;
+      const scaleToStage = stageW / OUT_W;
+      const previewFontPx = Math.max(10, textState.fontSize1500 * scaleToStage);
+      const previewOutlinePx = textState.whiteOutline
+        ? Math.max(0.5, textState.outlineWidth1500 * scaleToStage)
+        : 0;
+
+      textLayer.style.display = "block";
+      textLayer.textContent = textState.content.replace(/\\n/g, "\n");
+      textLayer.style.fontFamily = FONT_MAP[textState.fontKey] || FONT_MAP.gothic;
+      textLayer.style.fontWeight = textState.bold ? "bold" : "normal";
+      textLayer.style.fontSize = `${previewFontPx}px`;
+      textLayer.style.left = `${textState.xPct}%`;
+      textLayer.style.top = `${textState.yPct}%`;
+
+      if (previewOutlinePx > 0) {
+        textLayer.style.webkitTextStroke = `${previewOutlinePx}px #ffffff`;
+        textLayer.style.paintOrder = "stroke fill";
+        textLayer.style.textShadow = `0 0 ${Math.max(1, previewOutlinePx * 0.6)}px rgba(255,255,255,0.9)`;
+      } else {
+        textLayer.style.webkitTextStroke = "0px transparent";
+        textLayer.style.textShadow = "none";
+      }
+    }
+
+    function syncSlidersToActive() {
+      if (activeTarget === "text") {
+        sizeLabel.textContent = "文字の大きさ";
+        sizeSlider.min = textState.minSize;
+        sizeSlider.max = textState.maxSize;
+        const dSize = Math.round(textState.fontSize1500);
+        const dX = Number(textState.xPct.toFixed(1));
+        const dY = Number(textState.yPct.toFixed(1));
+        sizeVal.textContent = `${dSize}`;
+        xVal.textContent = `${dX}%`;
+        yVal.textContent = `${dY}%`;
+        sizeSlider.value = dSize;
+        xSlider.value = dX;
+        ySlider.value = dY;
+      } else {
+        sizeLabel.textContent = "大きさ";
+        const st = layerStates[activeTarget];
+        sizeSlider.min = st.minSize;
+        sizeSlider.max = st.maxSize;
+        const dSize = Number(st.sizePct.toFixed(1));
+        const dX = Number(st.xPct.toFixed(1));
+        const dY = Number(st.yPct.toFixed(1));
+        sizeVal.textContent = `${dSize}%`;
+        xVal.textContent = `${dX}%`;
+        yVal.textContent = `${dY}%`;
+        sizeSlider.value = dSize;
+        xSlider.value = dX;
+        ySlider.value = dY;
+      }
+    }
+
+    function updateActiveAndUI() {
+      if (activeTarget === "text") {
+        applyTextStyle();
+      } else {
+        applyLayerStyle(activeTarget);
+      }
+      syncSlidersToActive();
+    }
+
+    toggleTextBoxBtn.addEventListener("click", () => {
+      const isOpen = textEditorBox.classList.toggle("open");
+      toggleTextBoxBtn.classList.toggle("active-toggle", isOpen);
+      if (isOpen) {
+        textInput.focus();
+      }
+    });
+
+    textInput.addEventListener("input", () => {
+      textState.content = textInput.value;
+      if (textState.content.trim().length > 0) {
+        activeTarget = "text";
+      }
+      refreshTabsVisibility();
+      applyTextStyle();
+      syncSlidersToActive();
+    });
+
+    clearTextBtn.addEventListener("click", () => {
+      textInput.value = "";
+      textState.content = "";
+      refreshTabsVisibility();
+      applyTextStyle();
+      syncSlidersToActive();
+    });
+
+    fontSelect.addEventListener("change", () => {
+      textState.fontKey = fontSelect.value;
+      applyTextStyle();
+    });
+
+    boldToggleBtn.addEventListener("click", () => {
+      textState.bold = !textState.bold;
+      boldToggleBtn.classList.toggle("active", textState.bold);
+      applyTextStyle();
+    });
+
+    whiteOutlineBtn.addEventListener("click", () => {
+      textState.whiteOutline = !textState.whiteOutline;
+      whiteOutlineBtn.classList.toggle("active", textState.whiteOutline);
+      applyTextStyle();
+    });
+
+    outlineSlider.addEventListener("input", () => {
+      const val = Number(outlineSlider.value);
+      outlineVal.textContent = `${val}px`;
+      textState.outlineWidth1500 = val * (OUT_W / 440);
+      if (val > 0 && !textState.whiteOutline) {
+        textState.whiteOutline = true;
+        whiteOutlineBtn.classList.add("active");
+      }
+      applyTextStyle();
+    });
+
+    tabBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeTarget = btn.dataset.target;
+        tabBtns.forEach((b) => b.classList.toggle("active", b === btn));
+        syncSlidersToActive();
+      });
+    });
+
+    pickPhotoBtn.addEventListener("click", () => {
+      photoInput.click();
+    });
+
+    photoInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        bgPhotoImg.src = ev.target.result;
+        bgPhotoImg.onload = () => {
+          const ratio = bgPhotoImg.naturalHeight / bgPhotoImg.naturalWidth;
+          layerStates.bg.sizePct = ratio < 1 ? (100 / ratio) : 100;
+          layerStates.bg.xPct = 50;
+          layerStates.bg.yPct = 50;
+
+          usePhotoMode = true;
+          video.style.display = "none";
+          bgPhotoImg.style.display = "block";
+          useCameraBtn.style.display = "inline-block";
+          refreshTabsVisibility();
+          statusText.textContent = "写真を選びました。下の丸いボタンで完成します";
+
+          applyLayerStyle("bg");
+          applyLayerStyle("overlay");
+          applyTextStyle();
+          syncSlidersToActive();
+        };
+      };
+      reader.readAsDataURL(file);
+      photoInput.value = "";
+    });
+
+    useCameraBtn.addEventListener("click", () => {
+      usePhotoMode = false;
+      bgPhotoImg.style.display = "none";
+      video.style.display = "block";
+      useCameraBtn.style.display = "none";
+      refreshTabsVisibility();
+      statusText.textContent = "カメラに戻りました。丸いボタンで撮影できます";
+      syncSlidersToActive();
+    });
+
+    const activePointers = new Map();
+    let gestureMode = null;
+    let dragStart = null;
+    let pinchStart = null;
+
+    function getPointerList() {
+      return Array.from(activePointers.values());
+    }
+
+    function getDistance(p1, p2) {
+      return Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    }
+
+    function getMidpoint(p1, p2) {
+      return { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+    }
+
+    function beginGestureFromCurrentPointers() {
+      const pts = getPointerList();
+      if (pts.length === 1) {
+        gestureMode = "drag";
+        if (activeTarget === "text") {
+          dragStart = {
+            pointerX: pts[0].x,
+            pointerY: pts[0].y,
+            startXPct: textState.xPct,
+            startYPct: textState.yPct
+          };
+        } else {
+          const st = layerStates[activeTarget];
+          dragStart = {
+            pointerX: pts[0].x,
+            pointerY: pts[0].y,
+            startXPct: st.xPct,
+            startYPct: st.yPct
+          };
+        }
+        pinchStart = null;
+      } else if (pts.length >= 2) {
+        gestureMode = "pinch";
+        const mid = getMidpoint(pts[0], pts[1]);
+        if (activeTarget === "text") {
+          pinchStart = {
+            dist: Math.max(10, getDistance(pts[0], pts[1])),
+            startSize: textState.fontSize1500,
+            centerX: mid.x,
+            centerY: mid.y,
+            startXPct: textState.xPct,
+            startYPct: textState.yPct
+          };
+        } else {
+          const st = layerStates[activeTarget];
+          pinchStart = {
+            dist: Math.max(10, getDistance(pts[0], pts[1])),
+            startSize: st.sizePct,
+            centerX: mid.x,
+            centerY: mid.y,
+            startXPct: st.xPct,
+            startYPct: st.yPct
+          };
+        }
+        dragStart = null;
+      } else {
+        gestureMode = null;
+        dragStart = null;
+        pinchStart = null;
+      }
+    }
+
+    stage.addEventListener("pointerdown", (e) => {
+      stage.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      beginGestureFromCurrentPointers();
+    });
+
+    stage.addEventListener("pointermove", (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      const stageRect = stage.getBoundingClientRect();
+      if (!stageRect.width || !stageRect.height) return;
+
+      const pts = getPointerList();
+
+      if (activeTarget === "text") {
+        if (gestureMode === "drag" && pts.length === 1 && dragStart) {
+          const deltaPxX = pts[0].x - dragStart.pointerX;
+          const deltaPxY = pts[0].y - dragStart.pointerY;
+          textState.xPct = dragStart.startXPct + (deltaPxX / stageRect.width) * 100;
+          textState.yPct = dragStart.startYPct + (deltaPxY / stageRect.height) * 100;
+          updateActiveAndUI();
+        } else if (gestureMode === "pinch" && pts.length >= 2 && pinchStart) {
+          const scaleFactor = getDistance(pts[0], pts[1]) / pinchStart.dist;
+          textState.fontSize1500 = clamp(
+            pinchStart.startSize * scaleFactor,
+            textState.minSize,
+            textState.maxSize
+          );
+          const mid = getMidpoint(pts[0], pts[1]);
+          textState.xPct = pinchStart.startXPct + ((mid.x - pinchStart.centerX) / stageRect.width) * 100;
+          textState.yPct = pinchStart.startYPct + ((mid.y - pinchStart.centerY) / stageRect.height) * 100;
+          updateActiveAndUI();
+        }
+        return;
+      }
+
+      const st = layerStates[activeTarget];
+      const img = getImageElement(activeTarget);
+      const ratio = (img.naturalWidth && img.naturalHeight)
+        ? img.naturalHeight / img.naturalWidth
+        : 1;
+
+      if (gestureMode === "drag" && pts.length === 1 && dragStart) {
+        const deltaPxX = pts[0].x - dragStart.pointerX;
+        const deltaPxY = pts[0].y - dragStart.pointerY;
+
+        const drawW = stageRect.width * (st.sizePct / 100);
+        const drawH = drawW * ratio;
+
+        const effectiveSpanX = Math.max(20, stageRect.width - drawW * (1 - 2 * st.overflowRatio));
+        const effectiveSpanY = Math.max(20, stageRect.height - drawH * (1 - 2 * st.overflowRatio));
+
+        st.xPct = dragStart.startXPct + (deltaPxX / effectiveSpanX) * 100;
+        st.yPct = dragStart.startYPct + (deltaPxY / effectiveSpanY) * 100;
+        updateActiveAndUI();
+      } else if (gestureMode === "pinch" && pts.length >= 2 && pinchStart) {
+        const currentDist = getDistance(pts[0], pts[1]);
+        const scaleFactor = currentDist / pinchStart.dist;
+        st.sizePct = clamp(pinchStart.startSize * scaleFactor, st.minSize, st.maxSize);
+
+        const mid = getMidpoint(pts[0], pts[1]);
+        const deltaMidX = mid.x - pinchStart.centerX;
+        const deltaMidY = mid.y - pinchStart.centerY;
+
+        const drawW = stageRect.width * (st.sizePct / 100);
+        const drawH = drawW * ratio;
+
+        const effectiveSpanX = Math.max(20, stageRect.width - drawW * (1 - 2 * st.overflowRatio));
+        const effectiveSpanY = Math.max(20, stageRect.height - drawH * (1 - 2 * st.overflowRatio));
+
+        st.xPct = pinchStart.startXPct + (deltaMidX / effectiveSpanX) * 100;
+        st.yPct = pinchStart.startYPct + (deltaMidY / effectiveSpanY) * 100;
+        updateActiveAndUI();
+      }
+    });
+
+    function handlePointerEnd(e) {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.delete(e.pointerId);
+        beginGestureFromCurrentPointers();
+      }
+    }
+
+    stage.addEventListener("pointerup", handlePointerEnd);
+    stage.addEventListener("pointercancel", handlePointerEnd);
+
+    sizeSlider.addEventListener("input", () => {
+      if (activeTarget === "text") {
+        textState.fontSize1500 = Number(sizeSlider.value);
+      } else {
+        layerStates[activeTarget].sizePct = Number(sizeSlider.value);
+      }
+      updateActiveAndUI();
+    });
+    xSlider.addEventListener("input", () => {
+      if (activeTarget === "text") {
+        textState.xPct = Number(xSlider.value);
+      } else {
+        layerStates[activeTarget].xPct = Number(xSlider.value);
+      }
+      updateActiveAndUI();
+    });
+    ySlider.addEventListener("input", () => {
+      if (activeTarget === "text") {
+        textState.yPct = Number(ySlider.value);
+      } else {
+        layerStates[activeTarget].yPct = Number(ySlider.value);
+      }
+      updateActiveAndUI();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      if (activeTarget === "text") {
+        textState.fontSize1500 = INITIAL_TEXT.fontSize1500;
+        textState.xPct = INITIAL_TEXT.xPct;
+        textState.yPct = INITIAL_TEXT.yPct;
+      } else if (activeTarget === "overlay") {
+        layerStates.overlay = { ...INITIAL_OVERLAY };
+      } else {
+        const ratio = (bgPhotoImg.naturalWidth && bgPhotoImg.naturalHeight)
+          ? bgPhotoImg.naturalHeight / bgPhotoImg.naturalWidth
+          : 1;
+        layerStates.bg = {
+          ...INITIAL_BG,
+          sizePct: ratio < 1 ? (100 / ratio) : 100
+        };
+      }
+      updateActiveAndUI();
+    });
+
+    overlayImg.addEventListener("load", () => {
+      applyLayerStyle("overlay");
+      syncSlidersToActive();
+    });
+    window.addEventListener("resize", applyTextStyle);
+    applyLayerStyle("overlay");
+    syncSlidersToActive();
+
+    async function startCamera() {
+      try {
+        const constraints = {
+          audio: false,
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1500 },
+            height: { ideal: 1500 }
+          }
+        };
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        video.srcObject = stream;
+        video.onloadedmetadata = () => {
+          if (!usePhotoMode) {
+            statusText.textContent = "準備OK！丸いボタンを押して撮影できます";
+          }
+        };
+      } catch (err) {
+        console.error(err);
+        if (!usePhotoMode) {
+          statusText.textContent = "カメラが使えない時も「写真を選ぶ」から作れます";
+        }
+      }
+    }
+
+    function drawTextToCanvas() {
+      const raw = textState.content.replace(/\\n/g, "\n");
+      if (!raw.trim()) return;
+
+      const lines = raw.split("\n");
+      const fontSize = textState.fontSize1500;
+      const lineHeight = fontSize * 1.25;
+      const weightStr = textState.bold ? "bold " : "";
+      const fontFamily = FONT_MAP[textState.fontKey] || FONT_MAP.gothic;
+
+      ctx.save();
+      ctx.font = `${weightStr}${fontSize}px ${fontFamily}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.miterLimit = 2;
+
+      const cx = OUT_W * (clamp(textState.xPct, 0, 100) / 100);
+      const cy = OUT_H * (clamp(textState.yPct, 0, 100) / 100);
+      const totalHeight = lines.length * lineHeight;
+      const firstLineY = cy - totalHeight / 2 + lineHeight / 2;
+
+      lines.forEach((line, idx) => {
+        const y = firstLineY + idx * lineHeight;
+        if (textState.whiteOutline && textState.outlineWidth1500 > 0) {
+          ctx.lineWidth = textState.outlineWidth1500 * 2;
+          ctx.strokeStyle = "#ffffff";
+          ctx.strokeText(line, cx, y);
+        }
+        ctx.fillStyle = "#111111";
+        ctx.fillText(line, cx, y);
+      });
+
+      ctx.restore();
+    }
+
+    shutterBtn.addEventListener("click", () => {
+      canvas.width = OUT_W;
+      canvas.height = OUT_H;
+      ctx.clearRect(0, 0, OUT_W, OUT_H);
+
+      if (usePhotoMode) {
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, OUT_W, OUT_H);
+        if (bgPhotoImg.complete && bgPhotoImg.naturalWidth > 0) {
+          const { dx, dy, drawW, drawH } = getLayerRect("bg", OUT_W, OUT_H);
+          ctx.drawImage(bgPhotoImg, dx, dy, drawW, drawH);
+        }
+      } else {
+        if (!video.videoWidth || !video.videoHeight) return;
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        const minSide = Math.min(vw, vh);
+        const sx = (vw - minSide) / 2;
+        const sy = (vh - minSide) / 2;
+        ctx.drawImage(video, sx, sy, minSide, minSide, 0, 0, OUT_W, OUT_H);
+      }
+
+      if (overlayImg.complete && overlayImg.naturalWidth > 0 && overlayImg.naturalHeight > 0) {
+        const { dx, dy, drawW, drawH } = getLayerRect("overlay", OUT_W, OUT_H);
+        ctx.drawImage(overlayImg, dx, dy, drawW, drawH);
+      }
+
+      drawTextToCanvas();
+
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        latestBlob = blob;
+        const url = URL.createObjectURL(blob);
+        resultImg.src = url;
+        resultModal.classList.add("active");
+      }, "image/png");
+    });
+
+    saveBtn.addEventListener("click", async () => {
+      if (!latestBlob) return;
+      const fileName = `icon_1500_${Date.now()}.png`;
+      const file = new File([latestBlob], fileName, { type: "image/png" });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: "アイコン画像"
+          });
+          return;
+        } catch (err) {
+          if (err.name === "AbortError") return;
+        }
+      }
+
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(latestBlob);
+      a.download = fileName;
+      a.click();
+    });
+
+    retakeBtn.addEventListener("click", () => {
+      resultModal.classList.remove("active");
+    });
+
+    startCamera();
+  </script>
+</body>
+</html>
