@@ -88,14 +88,14 @@
       z-index: 2;
     }
 
-    /* 第3層：最前面テキスト */
+    /* 第3層：最前面テキスト（勝手に折り返さないよう white-space: pre に設定） */
     #text-layer {
       position: absolute;
       left: 50%;
       top: 82%;
       transform: translate(-50%, -50%);
       color: #111111;
-      white-space: pre-wrap;
+      white-space: pre;
       text-align: center;
       line-height: 1.25;
       pointer-events: none;
@@ -103,10 +103,9 @@
       -webkit-user-select: none;
       z-index: 3;
       display: none;
-      max-width: 92%;
     }
 
-    /* 操作ボタン行（押しやすい大きさに） */
+    /* 操作ボタン行 */
     .action-bar {
       width: 100%;
       max-width: 440px;
@@ -210,9 +209,47 @@
       border-color: #6ab0ff;
       font-weight: bold;
     }
+
+    /* 文字色パレット */
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .color-label {
+      font-size: 13px;
+      color: #e6eaf0;
+      margin-right: 2px;
+    }
+    .color-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #2c303a;
+      color: #ffffff;
+      border: 1px solid #636a78;
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .color-btn.active {
+      border: 2px solid #4da3ff;
+      background: #383e4b;
+      font-weight: bold;
+    }
+    .color-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      flex-shrink: 0;
+    }
+
     .outline-row {
       display: grid;
-      grid-template-columns: 78px 1fr 52px;
+      grid-template-columns: 84px 1fr 52px;
       align-items: center;
       gap: 8px;
       font-size: 13px;
@@ -264,7 +301,7 @@
     }
     .slider-row {
       display: grid;
-      grid-template-columns: 78px 1fr 52px;
+      grid-template-columns: 84px 1fr 52px;
       align-items: center;
       gap: 8px;
     }
@@ -404,9 +441,9 @@
     <button type="button" class="action-btn" id="toggle-text-box-btn">文字を入れる</button>
   </div>
 
-  <!-- 文字入力＆書体・太字・白フチ設定ボックス -->
+  <!-- 文字入力＆書体・文字色・太字・白フチ設定ボックス -->
   <div class="text-editor-box" id="text-editor-box">
-    <p class="box-caption">お名前やメッセージを入力すると、いちばん前に表示されます（空欄にすると消えます）。</p>
+    <p class="box-caption">お名前やメッセージを入力すると、いちばん前に表示されます。改行したい時は「\n」を入れてください。</p>
     <div class="text-input-row">
       <input type="text" id="text-input" placeholder="例：田中 花子 / 改行は \n" />
       <button type="button" class="clear-text-btn" id="clear-text-btn">消す</button>
@@ -419,6 +456,27 @@
       </select>
       <button type="button" class="style-chip active" id="bold-toggle-btn">太字にする</button>
       <button type="button" class="style-chip active" id="white-outline-btn">白フチをつける</button>
+    </div>
+    <div class="color-row" id="color-row">
+      <span class="color-label">文字の色：</span>
+      <button type="button" class="color-btn active" data-color="#111111">
+        <span class="color-dot" style="background:#111111;"></span>黒
+      </button>
+      <button type="button" class="color-btn" data-color="#ffffff">
+        <span class="color-dot" style="background:#ffffff;"></span>白
+      </button>
+      <button type="button" class="color-btn" data-color="#d92b2b">
+        <span class="color-dot" style="background:#d92b2b;"></span>赤
+      </button>
+      <button type="button" class="color-btn" data-color="#1557c0">
+        <span class="color-dot" style="background:#1557c0;"></span>青
+      </button>
+      <button type="button" class="color-btn" data-color="#1e7e34">
+        <span class="color-dot" style="background:#1e7e34;"></span>緑
+      </button>
+      <button type="button" class="color-btn" data-color="#f2b705">
+        <span class="color-dot" style="background:#f2b705;"></span>黄
+      </button>
     </div>
     <div class="outline-row">
       <span>白フチの太さ</span>
@@ -494,6 +552,7 @@
     const fontSelect = document.getElementById("font-select");
     const boldToggleBtn = document.getElementById("bold-toggle-btn");
     const whiteOutlineBtn = document.getElementById("white-outline-btn");
+    const colorBtns = document.querySelectorAll(".color-btn");
     const outlineSlider = document.getElementById("outline-slider");
     const outlineVal = document.getElementById("outline-val");
 
@@ -534,6 +593,7 @@
     const INITIAL_TEXT = {
       content: "",
       fontKey: "gothic",
+      textColor: "#111111",
       bold: true,
       whiteOutline: true,
       outlineWidth1500: 14,
@@ -653,6 +713,7 @@
 
       textLayer.style.display = "block";
       textLayer.textContent = textState.content.replace(/\\n/g, "\n");
+      textLayer.style.color = textState.textColor;
       textLayer.style.fontFamily = FONT_MAP[textState.fontKey] || FONT_MAP.gothic;
       textLayer.style.fontWeight = textState.bold ? "bold" : "normal";
       textLayer.style.fontSize = `${previewFontPx}px`;
@@ -750,6 +811,14 @@
       textState.whiteOutline = !textState.whiteOutline;
       whiteOutlineBtn.classList.toggle("active", textState.whiteOutline);
       applyTextStyle();
+    });
+
+    colorBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        textState.textColor = btn.dataset.color;
+        colorBtns.forEach((b) => b.classList.toggle("active", b === btn));
+        applyTextStyle();
+      });
     });
 
     outlineSlider.addEventListener("input", () => {
@@ -1077,7 +1146,7 @@
           ctx.strokeStyle = "#ffffff";
           ctx.strokeText(line, cx, y);
         }
-        ctx.fillStyle = "#111111";
+        ctx.fillStyle = textState.textColor;
         ctx.fillText(line, cx, y);
       });
 
