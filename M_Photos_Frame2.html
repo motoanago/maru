@@ -1935,10 +1935,13 @@
        1500x1500px JPG画像生成コア関数
        ===================================================================== */
     async function renderCompositeJpgBlob(customTextContent) {
-      // Google Fontsの読み込み完了を待ってCanvas描画のフォント崩れを防ぐ
+      // Google Fontsの読み込み完了待ち（遅い環境・オフラインで止まらないよう最大1.2秒で打ち切り）
       if (document.fonts && document.fonts.ready) {
         try {
-          await document.fonts.ready;
+          await Promise.race([
+            document.fonts.ready,
+            new Promise((resolve) => setTimeout(resolve, 1200))
+          ]);
         } catch (_) {}
       }
 
@@ -2010,8 +2013,43 @@
         ctx.restore();
       }
 
-      return new Promise((resolve) => {
-        canvas.toBlob((blob) => resolve(blob), "image/jpeg", 0.92);
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        const finish = (blob) => {
+          if (settled) return;
+          settled = true;
+          resolve(blob);
+        };
+        const fail = (err) => {
+          if (settled) return;
+          settled = true;
+          reject(err);
+        };
+
+        try {
+          canvas.toBlob(
+            (blob) => {
+              if (blob) {
+                finish(blob);
+              } else {
+                // toBlobがnullを返す環境向けのフォールバック
+                try {
+                  const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+                  fetch(dataUrl)
+                    .then((res) => res.blob())
+                    .then(finish)
+                    .catch(fail);
+                } catch (e) {
+                  fail(e);
+                }
+              }
+            },
+            "image/jpeg",
+            0.92
+          );
+        } catch (err) {
+          fail(err);
+        }
       });
     }
 
@@ -2283,54 +2321,63 @@
       clearPreviousBatchUrls();
       batchGrid.innerHTML = "";
 
-      for (let idx = 0; idx < targets.length; idx++) {
-        const t = targets[idx];
-        generateBatchJpgBtn.textContent = `⏳ JPG生成中（${idx + 1} / ${targets.length}）...`;
+      try {
+        for (let idx = 0; idx < targets.length; idx++) {
+          const t = targets[idx];
+          generateBatchJpgBtn.textContent = `⏳ JPG生成中（${idx + 1} / ${targets.length}）...`;
+          // スマホUIのカウント表示を確実に再描画させる
+          await new Promise((r) => setTimeout(r, 20));
 
-        const blob = await renderCompositeJpgBlob(t.text);
-        if (!blob) continue;
-        const url = URL.createObjectURL(blob);
-        const displayLabel = t.text.replace(/\\n/g, " / ");
-        const fileName = `icon_batch_${String(t.slotIndex).padStart(2, "0")}_${Date.now()}_${idx + 1}.jpg`;
+          const blob = await renderCompositeJpgBlob(t.text);
+          if (!blob) continue;
+          const url = URL.createObjectURL(blob);
+          const displayLabel = t.text.replace(/\\n/g, " / ");
+          const fileName = `icon_batch_${String(t.slotIndex).padStart(2, "0")}_${Date.now()}_${idx + 1}.jpg`;
 
-        const itemObj = {
-          slotIndex: t.slotIndex,
-          label: displayLabel,
-          fileName,
-          blob,
-          url
-        };
-        latestBatchItems.push(itemObj);
+          const itemObj = {
+            slotIndex: t.slotIndex,
+            label: displayLabel,
+            fileName,
+            blob,
+            url
+          };
+          latestBatchItems.push(itemObj);
 
-        const card = document.createElement("div");
-        card.className = "generated-card";
+          const card = document.createElement("div");
+          card.className = "generated-card";
 
-        const img = document.createElement("img");
-        img.src = url;
-        img.alt = `${t.slotIndex}枚目: ${displayLabel}`;
+          const img = document.createElement("img");
+          img.src = url;
+          img.alt = `${t.slotIndex}枚目: ${displayLabel}`;
 
-        const cap = document.createElement("div");
-        cap.className = "generated-caption";
-        cap.textContent = `#${t.slotIndex} ${displayLabel}`;
+          const cap = document.createElement("div");
+          cap.className = "generated-caption";
+          cap.textContent = `#${t.slotIndex} ${displayLabel}`;
 
-        const actions = document.createElement("div");
-        actions.className = "generated-actions";
+          const actions = document.createElement("div");
+          actions.className = "generated-actions";
 
-        const shareBtn = document.createElement("button");
-        shareBtn.type = "button";
-        shareBtn.className = "btn btn-success";
-        shareBtn.textContent = "保存 / 共有";
-        shareBtn.addEventListener("click", () => saveOrShareJpgBlob(itemObj.blob, itemObj.fileName));
+          const shareBtn = document.createElement("button");
+          shareBtn.type = "button";
+          shareBtn.className = "btn btn-success";
+          shareBtn.textContent = "保存 / 共有";
+          shareBtn.addEventListener("click", () => saveOrShareJpgBlob(itemObj.blob, itemObj.fileName));
 
-        actions.appendChild(shareBtn);
-        card.appendChild(img);
-        card.appendChild(cap);
-        card.appendChild(actions);
-        batchGrid.appendChild(card);
+          actions.appendChild(shareBtn);
+          card.appendChild(img);
+          card.appendChild(cap);
+          card.appendChild(actions);
+          batchGrid.appendChild(card);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast("⚠️ 画像生成でエラーが発生しました（ローカル画像や透過PNGの読み込み設定をご確認ください）");
+      } finally {
+        generateBatchJpgBtn.disabled = false;
+        generateBatchJpgBtn.textContent = "🚀 まとめてJPGを生成して次へ →";
       }
 
-      generateBatchJpgBtn.disabled = false;
-      generateBatchJpgBtn.textContent = "🚀 まとめてJPGを生成して次へ →";
+      if (latestBatchItems.length === 0) return;
 
       page3ResultKind = "batch";
       headerNextBtn.disabled = false;
