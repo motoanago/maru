@@ -816,6 +816,7 @@
           <button type="button" class="btn btn-primary btn-flex" id="pick-photo-btn">📷 カメラロールから選ぶ</button>
           <button type="button" class="btn btn-flex" id="use-camera-btn" style="display: none;">🎥 カメラに戻す</button>
           <button type="button" class="btn btn-flex" id="pick-overlay-btn">✨ 透過PNG変更</button>
+          <button type="button" class="btn btn-flex" id="toggle-overlay-btn">🙈 透過画像を隠す</button>
         </div>
 
         <div class="btn-row">
@@ -1104,6 +1105,7 @@
     const pickPhotoBtn = document.getElementById("pick-photo-btn");
     const useCameraBtn = document.getElementById("use-camera-btn");
     const pickOverlayBtn = document.getElementById("pick-overlay-btn");
+    const toggleOverlayBtn = document.getElementById("toggle-overlay-btn");
     const lockBaseBtn = document.getElementById("lock-base-btn");
     const unlockBaseBtn = document.getElementById("unlock-base-btn");
 
@@ -1243,6 +1245,7 @@
 
     let usePhotoMode = false;
     let isBaseLocked = false;
+    let isOverlayVisible = true;
     let activeBaseTarget = "overlay";
     let currentMode = "single"; // "single" | "batch"
     let batchCount = 10; // 10 or 5 (デフォルトは5個または10個切替可能)
@@ -1350,12 +1353,25 @@
       pickPhotoBtn.disabled = isBaseLocked;
       useCameraBtn.disabled = isBaseLocked;
       pickOverlayBtn.disabled = isBaseLocked;
+      toggleOverlayBtn.disabled = isBaseLocked;
       resetBaseBtn.disabled = isBaseLocked;
       baseSizeSlider.disabled = isBaseLocked;
       baseXSlider.disabled = isBaseLocked;
       baseYSlider.disabled = isBaseLocked;
 
+      overlayImg.style.display = isOverlayVisible ? "block" : "none";
+      toggleOverlayBtn.textContent = isOverlayVisible ? "🙈 透過画像を隠す" : "👁️ 透過画像を表示";
+      toggleOverlayBtn.classList.toggle("btn-outline-active", !isOverlayVisible);
+
+      const overlayTabBtn = document.querySelector('[data-basetarget="overlay"]');
+      if (overlayTabBtn) {
+        overlayTabBtn.style.display = isOverlayVisible ? "block" : "none";
+      }
+
       tabBgBtn.style.display = usePhotoMode ? "block" : "none";
+      if (!isOverlayVisible && activeBaseTarget === "overlay") {
+        activeBaseTarget = usePhotoMode ? "bg" : "overlay";
+      }
       if (!usePhotoMode && activeBaseTarget === "bg") {
         activeBaseTarget = "overlay";
       }
@@ -1616,6 +1632,23 @@
       overlayInput.click();
     });
 
+    toggleOverlayBtn.addEventListener("click", () => {
+      if (isBaseLocked) return;
+      isOverlayVisible = !isOverlayVisible;
+      if (isOverlayVisible) {
+        activeBaseTarget = "overlay";
+      } else if (usePhotoMode) {
+        activeBaseTarget = "bg";
+      }
+      updateStepAndLockUI();
+      syncBaseSliders();
+      showToast(
+        isOverlayVisible
+          ? "👁️ 透過画像を表示しました"
+          : "🙈 透過画像を非表示にしました（写真＋文字だけで作成できます）"
+      );
+    });
+
     overlayInput.addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
@@ -1623,9 +1656,11 @@
       reader.onload = (ev) => {
         overlayImg.src = ev.target.result;
         overlayImg.onload = () => {
+          isOverlayVisible = true;
           layerStates.overlay = { ...INITIAL_OVERLAY };
           activeBaseTarget = "overlay";
           applyLayerStyle("overlay");
+          updateStepAndLockUI();
           syncBaseSliders();
           showToast("✨ 透過画像を変更しました！");
         };
@@ -1926,7 +1961,12 @@
       }
 
       // 第2層：透過PNGオーバーレイ
-      if (overlayImg.complete && overlayImg.naturalWidth > 0 && overlayImg.naturalHeight > 0) {
+      if (
+        isOverlayVisible &&
+        overlayImg.complete &&
+        overlayImg.naturalWidth > 0 &&
+        overlayImg.naturalHeight > 0
+      ) {
         const { dx, dy, drawW, drawH } = getLayerRect("overlay", OUT_W, OUT_H);
         ctx.drawImage(overlayImg, dx, dy, drawW, drawH);
       }
