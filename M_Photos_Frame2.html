@@ -256,6 +256,10 @@
       text-align: center;
       line-height: 1.25;
       text-decoration: none;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      z-index: 3;
     }
 
     /* =====================================================================
@@ -1917,9 +1921,9 @@
         textState.content = singleTextInput.value;
         applyTextStyle();
       } else {
-        // 連続入力モード時は最初の入力済み（または先頭）の文言をプレビュー反映
-        const firstFilled = batchValues.slice(0, batchCount).find((v) => v.trim().length > 0);
-        textState.content = firstFilled !== undefined ? firstFilled : batchValues[0] || "";
+        // 連続入力モード時は1個目の文字（未入力時はサンプル文言）を画像上に表示して手で調整しやすくする
+        const firstText = (batchValues[0] || "").trim();
+        textState.content = firstText.length > 0 ? batchValues[0] : "サンプル文字";
         applyTextStyle();
       }
     }
@@ -2209,7 +2213,11 @@
         inputEl.value = batchValues[i] || "";
         inputEl.addEventListener("input", () => {
           batchValues[i] = inputEl.value;
-          textState.content = inputEl.value;
+          if (i === 0) {
+            textState.content = inputEl.value.trim().length > 0 ? inputEl.value : "サンプル文字";
+          } else {
+            textState.content = inputEl.value;
+          }
           applyTextStyle();
           updateBatchFilledCount();
         });
