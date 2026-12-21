@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>アイコンづくり＆一括JPG生成カメラ</title>
+  <title>アイコン生成</title>
   <!-- かわいい＆太い日本語フォントを含むGoogle Fontsを読み込み -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,7 +11,6 @@
     href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Hachi+Maru+Pop&family=Kiwi+Maru:wght@400;500&family=Mochiy+Pop+One&family=Potta+One&family=Yusei+Magic&family=Zen+Maru+Gothic:wght@500;700;900&display=swap"
     rel="stylesheet"
   />
-  <link rel="preload" as="image" href="./photos/2027HB.png" />
   <style>
     /* =====================================================================
        ベースリセット＆スマホ向けレイアウト
@@ -179,6 +178,7 @@
       top: 50%;
       width: 50%;
       height: auto;
+      display: none;
       transform-origin: center center;
       pointer-events: none;
       user-select: none;
@@ -676,14 +676,14 @@
       <div class="camera-stage" id="stage">
         <video id="video" playsinline autoplay muted></video>
         <img id="bg-photo" alt="選んだ背景写真" />
-        <img id="overlay" src="./photos/2027HB.png" alt="透過オーバーレイ画像" decoding="async" />
+        <img id="overlay" alt="透過オーバーレイ画像" decoding="async" />
         <div id="text-layer"></div>
       </div>
     </div>
 
-    <!-- 隠しファイル入力 -->
+    <!-- 隠しファイル入力（どちらもスマホから取得） -->
     <input type="file" id="photo-input" accept="image/*" style="display: none;" />
-    <input type="file" id="overlay-input" accept="image/png,image/*" style="display: none;" />
+    <input type="file" id="overlay-input" accept="image/*" style="display: none;" />
 
     <!-- ===================================================================
          ページ1：カメラ撮影 または フォルダから画像を選択
@@ -691,7 +691,7 @@
     <section class="page-view active" id="page-1" aria-label="ページ1 ベース写真">
       <div class="guide-banner">
         <strong>1/5 ベース写真：</strong>
-        カメラでそのまま撮影するか、フォルダ（カメラロール）から写真を選んでください。選んだ写真は指で移動・拡大縮小・回転できます。
+        カメラでそのまま撮影するか、スマホのフォルダ（カメラロール）から写真を選んでください。選んだ写真は指で移動・拡大縮小・回転できます。
       </div>
 
       <div id="page1-stage-host"></div>
@@ -701,11 +701,11 @@
           <span>写真の選択方法</span>
         </div>
         <div class="btn-row">
-          <button type="button" class="btn btn-primary btn-flex" id="pick-photo-btn">📁 フォルダから選ぶ</button>
+          <button type="button" class="btn btn-primary btn-flex" id="pick-photo-btn">📱 スマホから選ぶ</button>
           <button type="button" class="btn btn-flex" id="use-camera-btn" style="display: none;">📷 カメラに戻す</button>
         </div>
         <div class="status-banner" id="status-p1">
-          カメラ映像を使用中です。フォルダから選ぶこともできます。
+          カメラ映像を使用中です。スマホから選ぶこともできます。
         </div>
       </div>
 
@@ -733,23 +733,26 @@
     </section>
 
     <!-- ===================================================================
-         ページ2：フォルダから透過画像を取得（スキップあり）・回転／拡大縮小
+         ページ2：スマホから透過画像を取得（スキップあり）・回転／拡大縮小
          =================================================================== -->
     <section class="page-view" id="page-2" aria-label="ページ2 透過画像">
       <div class="guide-banner">
         <strong>2/5 透過画像：</strong>
-        フォルダから透過PNGなどを選んで重ねられます。不要な場合は「スキップ」してください。指1本で移動、<strong>2本指で拡大縮小＆回転</strong>ができます。
+        スマホのフォルダや写真から透過PNGなどを選んで重ねられます。不要な場合は「スキップ」してください。指1本で移動、<strong>2本指で拡大縮小＆回転</strong>ができます。
       </div>
 
       <div id="page2-stage-host"></div>
 
       <div class="panel">
         <div class="panel-title">
-          <span>透過画像（PNG等）の選択</span>
+          <span>透過画像（PNG等）の選択（スマホから取得）</span>
         </div>
         <div class="btn-row">
-          <button type="button" class="btn btn-primary btn-flex" id="pick-overlay-btn">📁 フォルダから取得</button>
+          <button type="button" class="btn btn-primary btn-flex" id="pick-overlay-btn">📱 スマホから取得</button>
           <button type="button" class="btn btn-flex" id="skip-overlay-btn">⏭️ スキップして次へ</button>
+        </div>
+        <div class="status-banner" id="status-p2">
+          未選択です。スマホから透過画像を選ぶか、スキップしてください。
         </div>
       </div>
 
@@ -1023,6 +1026,7 @@
     const pickPhotoBtn = document.getElementById("pick-photo-btn");
     const useCameraBtn = document.getElementById("use-camera-btn");
     const statusP1 = document.getElementById("status-p1");
+    const statusP2 = document.getElementById("status-p2");
     const p1AdjustPanel = document.getElementById("p1-adjust-panel");
     const p1SizeSlider = document.getElementById("p1-size-slider");
     const p1RotSlider = document.getElementById("p1-rot-slider");
@@ -1137,7 +1141,7 @@
 
     let currentPage = 1;
     let usePhotoMode = false;
-    let isOverlayVisible = true;
+    let isOverlayVisible = false; // すべてスマホから取得するため初期値は非表示
     let currentMode = "single";
     let batchCount = 10;
     let batchValues = Array.from({ length: MAX_BATCH_SLOTS }, () => "");
@@ -1163,6 +1167,10 @@
       if (d > 180) d -= 360;
       if (d < -180) d += 360;
       return Math.round(d);
+    }
+
+    function hasOverlayImage() {
+      return isOverlayVisible && Boolean(overlayImg.getAttribute("src")) && overlayImg.naturalWidth > 0;
     }
 
     /* =====================================================================
@@ -1295,9 +1303,8 @@
       }
 
       // ページごとのレイヤー表示制御
-      overlayImg.style.display = currentPage >= 2 && isOverlayVisible ? "block" : "none";
+      overlayImg.style.display = currentPage >= 2 && hasOverlayImage() ? "block" : "none";
       if (currentPage === 4) {
-        // 4ページ目は一番上の文字を確実に反映
         applyTopTextForPreview();
       }
       applyImageLayerStyle("bg");
@@ -1359,6 +1366,8 @@
     document.getElementById("to-page3-btn").addEventListener("click", () => goToPage(3));
     document.getElementById("skip-overlay-btn").addEventListener("click", () => {
       isOverlayVisible = false;
+      overlayImg.style.display = "none";
+      statusP2.textContent = "スキップしました（透過画像なしで作成します）。";
       showToast("透過画像をスキップしました");
       goToPage(3);
     });
@@ -1373,7 +1382,7 @@
     document.getElementById("p5-restart-btn").addEventListener("click", () => goToPage(1));
 
     /* =====================================================================
-       写真・透過画像選択
+       写真・透過画像選択（すべてスマホから取得）
        ===================================================================== */
     pickPhotoBtn.addEventListener("click", () => photoInput.click());
     photoInput.addEventListener("change", (e) => {
@@ -1381,7 +1390,6 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (ev) => {
-        bgPhotoImg.src = ev.target.result;
         bgPhotoImg.onload = () => {
           const ratio = bgPhotoImg.naturalHeight / bgPhotoImg.naturalWidth;
           layerStates.bg = {
@@ -1393,11 +1401,12 @@
           bgPhotoImg.style.display = "block";
           useCameraBtn.style.display = "inline-flex";
           p1AdjustPanel.style.display = "flex";
-          statusP1.textContent = "選んだ写真を表示中です。指で移動・拡大縮小・回転できます。";
+          statusP1.textContent = "スマホから選んだ写真を表示中です。指で移動・拡大縮小・回転できます。";
           applyImageLayerStyle("bg");
           syncAllSliders();
-          showToast("📁 写真を読み込みました！");
+          showToast("📱 写真を読み込みました！");
         };
+        bgPhotoImg.src = ev.target.result;
       };
       reader.readAsDataURL(file);
       photoInput.value = "";
@@ -1418,15 +1427,16 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (ev) => {
-        overlayImg.src = ev.target.result;
         overlayImg.onload = () => {
           isOverlayVisible = true;
           layerStates.overlay = { ...INITIAL_OVERLAY };
           overlayImg.style.display = "block";
+          statusP2.textContent = `スマホから読み込みました：${file.name}`;
           applyImageLayerStyle("overlay");
           syncAllSliders();
           showToast("✨ 透過画像を読み込みました！");
         };
+        overlayImg.src = ev.target.result;
       };
       reader.readAsDataURL(file);
       overlayInput.value = "";
@@ -1611,11 +1621,11 @@
 
     function getActiveTouchTarget() {
       if (currentPage === 1) return usePhotoMode ? "bg" : null;
-      if (currentPage === 2) return isOverlayVisible ? "overlay" : null;
+      if (currentPage === 2) return hasOverlayImage() ? "overlay" : null;
       if (currentPage === 3) return "text";
       if (currentPage === 4) {
         if (finalActiveLayer === "bg") return usePhotoMode ? "bg" : null;
-        if (finalActiveLayer === "overlay") return isOverlayVisible ? "overlay" : null;
+        if (finalActiveLayer === "overlay") return hasOverlayImage() ? "overlay" : null;
         return "text";
       }
       return null;
@@ -1833,8 +1843,8 @@
         ctx.drawImage(video, (vw - minSide) / 2, (vh - minSide) / 2, minSide, minSide, 0, 0, OUT_W, OUT_H);
       }
 
-      // 第2層：透過PNG
-      if (isOverlayVisible) {
+      // 第2層：スマホから選んだ透過画像
+      if (hasOverlayImage()) {
         drawRotatedImageLayer(overlayImg, layerStates.overlay);
       }
 
