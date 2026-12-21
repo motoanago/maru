@@ -1,0 +1,2000 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>アイコンづくり＆一括JPG生成カメラ</title>
+  <!-- かわいい＆太い日本語フォントを含むGoogle Fontsを読み込み -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Hachi+Maru+Pop&family=Kiwi+Maru:wght@400;500&family=Mochiy+Pop+One&family=Potta+One&family=Yusei+Magic&family=Zen+Maru+Gothic:wght@500;700;900&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="preload" as="image" href="./photos/2027HB.png" />
+  <style>
+    /* =====================================================================
+       ベースリセット＆スマホ向けレイアウト
+       ===================================================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    :root {
+      --bg-main: #12141a;
+      --bg-card: #1c2029;
+      --bg-card-sub: #252a36;
+      --border-soft: #363d4d;
+      --accent-blue: #2575fc;
+      --accent-blue-bright: #5998ff;
+      --accent-green: #22a052;
+      --accent-amber: #e59a16;
+      --accent-rose: #e04868;
+      --text-main: #f4f6fb;
+      --text-muted: #b6bfd2;
+    }
+
+    body {
+      background: var(--bg-main);
+      color: var(--text-main);
+      font-family: "Zen Maru Gothic", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100dvh;
+      padding: 12px 12px 48px;
+      gap: 10px;
+    }
+
+    .app-wrap {
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ステップヘッダー＆ページ遷移バー（1/5〜5/5） */
+    .step-nav-card {
+      background: linear-gradient(135deg, #212838 0%, #192130 100%);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    .step-header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .step-badge-title {
+      font-size: 14px;
+      font-weight: bold;
+      color: #ffffff;
+    }
+
+    .step-progress-dots {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .step-dot {
+      width: 18px;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      transition: all 0.2s ease;
+    }
+
+    .step-dot.active {
+      width: 30px;
+      background: var(--accent-blue-bright);
+    }
+
+    .step-dot.done {
+      background: var(--accent-green);
+    }
+
+    .step-nav-buttons {
+      display: flex;
+      gap: 8px;
+    }
+
+    .page-view {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .page-view.active {
+      display: flex;
+    }
+
+    .guide-banner {
+      background: linear-gradient(135deg, #212838 0%, #1a2232 100%);
+      border-left: 5px solid var(--accent-blue-bright);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text-main);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    /* =====================================================================
+       正方形（1:1）プレビュー枠：3層構造（回転対応）
+       ===================================================================== */
+    .camera-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #090b0f;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid #3c4354;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      touch-action: none;
+    }
+
+    /* 第1層：カメラ映像 or 選んだ写真 */
+    #video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+      position: relative;
+      z-index: 1;
+    }
+
+    #bg-photo {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 100%;
+      height: auto;
+      display: none;
+      transform-origin: center center;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      z-index: 1;
+    }
+
+    /* 第2層：透過PNGオーバーレイ */
+    #overlay {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 50%;
+      height: auto;
+      transform-origin: center center;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      z-index: 2;
+    }
+
+    /* 第3層：最前面テキスト */
+    #text-layer {
+      position: absolute;
+      left: 50%;
+      top: 82%;
+      transform: translate(-50%, -50%) rotate(0deg);
+      transform-origin: center center;
+      color: #111111;
+      white-space: pre;
+      text-align: center;
+      line-height: 1.25;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      z-index: 3;
+    }
+
+    /* ボタン＆パネル共通スタイル */
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .btn {
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid #525b70;
+      background: var(--bg-card-sub);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn-flex {
+      flex: 1;
+    }
+
+    .btn-primary {
+      background: var(--accent-blue);
+      border-color: var(--accent-blue-bright);
+      color: #ffffff;
+    }
+
+    .btn-success {
+      background: var(--accent-green);
+      border-color: #56d364;
+      color: #ffffff;
+    }
+
+    .btn-amber {
+      background: #b87408;
+      border-color: #ffbe3d;
+      color: #ffffff;
+    }
+
+    .btn-outline-active {
+      background: rgba(37, 117, 252, 0.25);
+      border-color: var(--accent-blue-bright);
+      color: #cde0ff;
+    }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: bold;
+      color: #dce5f7;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hint-text {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .status-banner {
+      background: #182030;
+      border: 1px solid #324466;
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 12px;
+      color: #cfe0ff;
+      line-height: 1.45;
+      text-align: center;
+    }
+
+    /* ターゲット選択タブ */
+    .target-tabs {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      min-height: 40px;
+      padding: 7px 6px;
+      border-radius: 9px;
+      border: 1px solid #4d5568;
+      background: #272c38;
+      color: #d3dae8;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--accent-blue);
+      border-color: var(--accent-blue-bright);
+      color: #ffffff;
+    }
+
+    /* スライダー行 */
+    .slider-row {
+      display: grid;
+      grid-template-columns: 82px 1fr 56px;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .slider-row input[type="range"] {
+      width: 100%;
+      height: 26px;
+      accent-color: var(--accent-blue-bright);
+      cursor: pointer;
+    }
+
+    .slider-val {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: #e5ebf7;
+      font-weight: bold;
+    }
+
+    /* 文字入力＆スタイル設定エリア */
+    .text-input,
+    .font-select {
+      width: 100%;
+      background: #282e3c;
+      color: #ffffff;
+      border: 1px solid #5a647a;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 15px;
+      font-family: inherit;
+    }
+
+    .text-input:focus,
+    .font-select:focus {
+      outline: none;
+      border-color: var(--accent-blue-bright);
+    }
+
+    .style-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .chip-btn {
+      min-height: 38px;
+      padding: 6px 11px;
+      border-radius: 9px;
+      border: 1px solid #566075;
+      background: #272c38;
+      color: #e6ecf8;
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .chip-btn.active {
+      background: var(--accent-blue);
+      border-color: var(--accent-blue-bright);
+      color: #ffffff;
+      font-weight: bold;
+    }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .color-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 34px;
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1px solid #566075;
+      background: #272c38;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .color-btn.active {
+      border: 2px solid var(--accent-blue-bright);
+      background: #343c4e;
+      font-weight: bold;
+    }
+
+    .color-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.75);
+      flex-shrink: 0;
+    }
+
+    /* モード切替エリア */
+    .mode-switch-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mode-btn {
+      min-height: 48px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 2px solid #485063;
+      background: #222733;
+      color: #cbd3e3;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .mode-btn.active {
+      background: linear-gradient(135deg, #1d5fd6 0%, #2575fc 100%);
+      border-color: #8bb8ff;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(37, 117, 252, 0.35);
+    }
+
+    .mode-btn span.sub {
+      font-size: 10px;
+      font-weight: normal;
+      opacity: 0.9;
+    }
+
+    /* 連続入力ボックス群（5個／10個／20個） */
+    .batch-box {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .batch-box.open {
+      display: flex;
+    }
+
+    .count-toggle-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .batch-items-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 420px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .batch-item-card {
+      background: #232834;
+      border: 1px solid #3c4457;
+      border-radius: 11px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .batch-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #c8d2e6;
+      font-weight: bold;
+    }
+
+    .mini-btn {
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid #596378;
+      background: #2f3646;
+      color: #e6ecf8;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .batch-item-input {
+      width: 100%;
+      background: #191d26;
+      color: #ffffff;
+      border: 1px solid #545e75;
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 15px;
+      font-family: inherit;
+    }
+
+    .batch-item-input:focus {
+      outline: none;
+      border-color: var(--accent-blue-bright);
+    }
+
+    /* ページ5：できあがり表示 */
+    .result-clean-stage {
+      background: #171a22;
+      border: 1px solid #353c4d;
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .result-single-hero {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .result-single-hero img {
+      width: 100%;
+      max-width: 400px;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 14px;
+      border: 2px solid #4e5870;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+      background: #000;
+    }
+
+    .batch-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .generated-card {
+      background: #222733;
+      border: 1px solid #414a5e;
+      border-radius: 12px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .generated-card img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 8px;
+      background: #000;
+    }
+
+    .generated-caption {
+      font-size: 12px;
+      color: #e8eef9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: bold;
+    }
+
+    .generated-actions {
+      display: flex;
+      gap: 5px;
+    }
+
+    .generated-actions .btn {
+      flex: 1;
+      min-height: 36px;
+      padding: 6px 6px;
+      font-size: 11px;
+      border-radius: 8px;
+    }
+
+    /* トースト通知 */
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(24, 30, 44, 0.96);
+      color: #ffffff;
+      border: 1px solid #6ba4ff;
+      border-radius: 999px;
+      padding: 9px 16px;
+      font-size: 12px;
+      font-weight: bold;
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      max-width: 90vw;
+      text-align: center;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-wrap">
+    <!-- 共通ステップナビゲーションバー（1/5 → 2/5 → 3/5 → 4/5 → 5/5） -->
+    <div class="step-nav-card">
+      <div class="step-header-top">
+        <div class="step-badge-title" id="step-header-title">1/5 ベース写真を選ぶ</div>
+        <div class="step-progress-dots" aria-hidden="true">
+          <span class="step-dot active" id="dot-1"></span>
+          <span class="step-dot" id="dot-2"></span>
+          <span class="step-dot" id="dot-3"></span>
+          <span class="step-dot" id="dot-4"></span>
+          <span class="step-dot" id="dot-5"></span>
+        </div>
+      </div>
+      <div class="step-nav-buttons">
+        <button type="button" class="btn btn-flex" id="header-prev-btn" disabled>← 前へ</button>
+        <button type="button" class="btn btn-primary btn-flex" id="header-next-btn">次へ：透過画像 →</button>
+      </div>
+    </div>
+
+    <!-- 共有プレビュー枠（各ページへDOM移動して再利用） -->
+    <div id="shared-stage-wrapper">
+      <div class="camera-stage" id="stage">
+        <video id="video" playsinline autoplay muted></video>
+        <img id="bg-photo" alt="選んだ背景写真" />
+        <img id="overlay" src="./photos/2027HB.png" alt="透過オーバーレイ画像" decoding="async" />
+        <div id="text-layer"></div>
+      </div>
+    </div>
+
+    <!-- 隠しファイル入力 -->
+    <input type="file" id="photo-input" accept="image/*" style="display: none;" />
+    <input type="file" id="overlay-input" accept="image/png,image/*" style="display: none;" />
+
+    <!-- ===================================================================
+         ページ1：カメラ撮影 または フォルダから画像を選択
+         =================================================================== -->
+    <section class="page-view active" id="page-1" aria-label="ページ1 ベース写真">
+      <div class="guide-banner">
+        <strong>1/5 ベース写真：</strong>
+        カメラでそのまま撮影するか、フォルダ（カメラロール）から写真を選んでください。選んだ写真は指で移動・拡大縮小・回転できます。
+      </div>
+
+      <div id="page1-stage-host"></div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>写真の選択方法</span>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-flex" id="pick-photo-btn">📁 フォルダから選ぶ</button>
+          <button type="button" class="btn btn-flex" id="use-camera-btn" style="display: none;">📷 カメラに戻す</button>
+        </div>
+        <div class="status-banner" id="status-p1">
+          カメラ映像を使用中です。フォルダから選ぶこともできます。
+        </div>
+      </div>
+
+      <!-- フォルダ写真選択時のみ表示する調整パネル -->
+      <div class="panel" id="p1-adjust-panel" style="display: none;">
+        <div class="panel-title">
+          <span>ベース写真の調整（指1本移動／2本指拡大・回転）</span>
+          <button type="button" class="mini-btn" id="p1-reset-btn">リセット</button>
+        </div>
+        <div class="slider-row">
+          <span>大きさ</span>
+          <input id="p1-size-slider" type="range" min="30" max="300" step="0.5" value="100" />
+          <span class="slider-val" id="p1-size-val">100%</span>
+        </div>
+        <div class="slider-row">
+          <span>回転</span>
+          <input id="p1-rot-slider" type="range" min="-180" max="180" step="1" value="0" />
+          <span class="slider-val" id="p1-rot-val">0°</span>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary btn-flex" id="to-page2-btn">次へ：透過画像を選ぶ →</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ページ2：フォルダから透過画像を取得（スキップあり）・回転／拡大縮小
+         =================================================================== -->
+    <section class="page-view" id="page-2" aria-label="ページ2 透過画像">
+      <div class="guide-banner">
+        <strong>2/5 透過画像：</strong>
+        フォルダから透過PNGなどを選んで重ねられます。不要な場合は「スキップ」してください。指1本で移動、<strong>2本指で拡大縮小＆回転</strong>ができます。
+      </div>
+
+      <div id="page2-stage-host"></div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>透過画像（PNG等）の選択</span>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-flex" id="pick-overlay-btn">📁 フォルダから取得</button>
+          <button type="button" class="btn btn-flex" id="skip-overlay-btn">⏭️ スキップして次へ</button>
+        </div>
+      </div>
+
+      <div class="panel" id="p2-adjust-panel">
+        <div class="panel-title">
+          <span>透過画像の調整（指ドラッグ／2本指ピンチ＆回転）</span>
+          <button type="button" class="mini-btn" id="p2-reset-btn">リセット</button>
+        </div>
+        <div class="slider-row">
+          <span>大きさ</span>
+          <input id="p2-size-slider" type="range" min="15" max="200" step="0.5" value="50" />
+          <span class="slider-val" id="p2-size-val">50%</span>
+        </div>
+        <div class="slider-row">
+          <span>回転</span>
+          <input id="p2-rot-slider" type="range" min="-180" max="180" step="1" value="0" />
+          <span class="slider-val" id="p2-rot-val">0°</span>
+        </div>
+        <div class="slider-row">
+          <span>左右の位置</span>
+          <input id="p2-x-slider" type="range" min="0" max="100" step="0.5" value="50" />
+          <span class="slider-val" id="p2-x-val">50%</span>
+        </div>
+        <div class="slider-row">
+          <span>上下の位置</span>
+          <input id="p2-y-slider" type="range" min="0" max="100" step="0.5" value="50" />
+          <span class="slider-val" id="p2-y-val">50%</span>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn btn-flex" id="p2-back-btn">← 戻る</button>
+        <button type="button" class="btn btn-primary btn-flex" id="to-page3-btn">確認して次へ：文字入力 →</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ページ3：文字入力画面（太いかわいいフォント・回転・5/10/20個）
+         =================================================================== -->
+    <section class="page-view" id="page-3" aria-label="ページ3 文字入力">
+      <div class="guide-banner">
+        <strong>3/5 文字入力：</strong>
+        文字を入力し、フォント・色・<strong>回転</strong>・大きさを決めます。確定すると<strong>一番上の文字</strong>を使って最終レイアウト画面へ進みます。
+      </div>
+
+      <div id="page3-stage-host"></div>
+
+      <!-- モード切替 -->
+      <div class="panel">
+        <div class="mode-switch-bar">
+          <button type="button" class="mode-btn active" id="mode-single-btn">
+            ✏️ 単発入力
+            <span class="sub">1枚ずつ作成</span>
+          </button>
+          <button type="button" class="mode-btn" id="mode-batch-btn">
+            📚 連続入力（5/10/20）
+            <span class="sub">まとめて一括JPG化</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- モード1：単発入力 -->
+      <div class="panel" id="single-mode-panel">
+        <div class="panel-title">
+          <span>単発テキスト入力（改行は「\n」）</span>
+          <button type="button" class="mini-btn" id="clear-single-text-btn">消す</button>
+        </div>
+        <input
+          type="text"
+          id="single-text-input"
+          class="text-input"
+          placeholder="例：はるか\n2027年アイコン"
+        />
+      </div>
+
+      <!-- モード2：連続入力（5個／10個／20個） -->
+      <div class="panel batch-box" id="batch-mode-panel">
+        <div class="panel-title">
+          <span>連続入力ボックス</span>
+          <span class="hint-text" id="batch-filled-count">入力済み：0 / 10件</span>
+        </div>
+
+        <div class="count-toggle-row">
+          <button type="button" class="btn btn-flex" id="count-5-btn">5個</button>
+          <button type="button" class="btn btn-flex active btn-outline-active" id="count-10-btn">10個</button>
+          <button type="button" class="btn btn-flex" id="count-20-btn">20個</button>
+          <button type="button" class="btn" id="clear-all-batch-btn">全消去</button>
+        </div>
+
+        <div class="batch-items-list" id="batch-items-list"></div>
+      </div>
+
+      <!-- フォント・飾り・回転・位置パネル -->
+      <div class="panel" id="text-style-panel">
+        <div class="panel-title">
+          <span>フォント・飾り・回転・位置</span>
+          <button type="button" class="mini-btn" id="reset-text-pos-btn">リセット</button>
+        </div>
+
+        <select id="font-select" class="font-select" aria-label="フォントを選ぶ">
+          <option value="mochiyPop">🎀 モッチーポップ（太くて超かわいい！）</option>
+          <option value="delaGothic">🔥 デラゴシック（極太インパクト・ポップ）</option>
+          <option value="pottaOne">🍡 ぽったワン（太め手書きかわいい）</option>
+          <option value="zenMaru">🌸 禅まるゴシック（かわいくて読みやすい）</option>
+          <option value="kiwiMaru">🥝 キウイ丸（ふんわりかわいい）</option>
+          <option value="yuseiMagic">✨ ゆせいまじっく（手書き風・ポップ）</option>
+          <option value="hachiMaru">💖 はちまるポップ（丸文字）</option>
+          <option value="gothic">ゴシック体（すっきり標準）</option>
+          <option value="mincho">明朝体（上品・和風）</option>
+        </select>
+
+        <div class="style-chips">
+          <button type="button" class="chip-btn active" id="bold-toggle-btn">太字にする</button>
+          <button type="button" class="chip-btn active" id="white-outline-btn">白フチをつける</button>
+        </div>
+
+        <div class="color-row" id="color-row">
+          <span class="hint-text">文字色：</span>
+          <button type="button" class="color-btn active" data-color="#111111"><span class="color-dot" style="background:#111111;"></span>黒</button>
+          <button type="button" class="color-btn" data-color="#ffffff"><span class="color-dot" style="background:#ffffff;"></span>白</button>
+          <button type="button" class="color-btn" data-color="#e0245e"><span class="color-dot" style="background:#e0245e;"></span>ピンク</button>
+          <button type="button" class="color-btn" data-color="#1557c0"><span class="color-dot" style="background:#1557c0;"></span>青</button>
+          <button type="button" class="color-btn" data-color="#1b8a3e"><span class="color-dot" style="background:#1b8a3e;"></span>緑</button>
+          <button type="button" class="color-btn" data-color="#f2b705"><span class="color-dot" style="background:#f2b705;"></span>黄</button>
+        </div>
+
+        <div class="slider-row">
+          <span>白フチの太さ</span>
+          <input id="outline-slider" type="range" min="0" max="16" step="0.5" value="6" />
+          <span class="slider-val" id="outline-val">6px</span>
+        </div>
+        <div class="slider-row">
+          <span>文字の大きさ</span>
+          <input id="text-size-slider" type="range" min="24" max="280" step="1" value="96" />
+          <span class="slider-val" id="text-size-val">96</span>
+        </div>
+        <div class="slider-row">
+          <span>文字の回転</span>
+          <input id="text-rot-slider" type="range" min="-180" max="180" step="1" value="0" />
+          <span class="slider-val" id="text-rot-val">0°</span>
+        </div>
+        <div class="slider-row">
+          <span>左右の位置</span>
+          <input id="text-x-slider" type="range" min="0" max="100" step="0.5" value="50" />
+          <span class="slider-val" id="text-x-val">50%</span>
+        </div>
+        <div class="slider-row">
+          <span>上下の位置</span>
+          <input id="text-y-slider" type="range" min="0" max="100" step="0.5" value="84" />
+          <span class="slider-val" id="text-y-val">84%</span>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn btn-flex" id="p3-back-btn">← 戻る</button>
+        <button type="button" class="btn btn-primary btn-flex" id="to-page4-btn">確定して最終レイアウトへ →</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ページ4：最終レイアウト画面（タブ1・2・3で重なった3要素を最終調整）
+         =================================================================== -->
+    <section class="page-view" id="page-4" aria-label="ページ4 最終レイアウト確認">
+      <div class="guide-banner">
+        <strong>4/5 最終レイアウト確認：</strong>
+        下の<strong>タブ「1 / 2 / 3」</strong>を切り替えて、それぞれの位置・大きさ・回転を指やスライダーで微調整してください。OKならJPGを生成します。
+      </div>
+
+      <div id="page4-stage-host"></div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>操作するレイヤーを選択</span>
+          <button type="button" class="mini-btn" id="p4-reset-btn">選択中をリセット</button>
+        </div>
+
+        <div class="target-tabs" id="final-layer-tabs">
+          <button type="button" class="tab-btn active" data-finallayer="bg">1. 背景写真</button>
+          <button type="button" class="tab-btn" data-finallayer="overlay">2. 透過画像</button>
+          <button type="button" class="tab-btn" data-finallayer="text">3. 文字</button>
+        </div>
+
+        <div class="slider-row">
+          <span>大きさ</span>
+          <input id="p4-size-slider" type="range" min="15" max="300" step="0.5" value="100" />
+          <span class="slider-val" id="p4-size-val">100%</span>
+        </div>
+        <div class="slider-row">
+          <span>回転</span>
+          <input id="p4-rot-slider" type="range" min="-180" max="180" step="1" value="0" />
+          <span class="slider-val" id="p4-rot-val">0°</span>
+        </div>
+        <div class="slider-row">
+          <span>左右の位置</span>
+          <input id="p4-x-slider" type="range" min="0" max="100" step="0.5" value="50" />
+          <span class="slider-val" id="p4-x-val">50%</span>
+        </div>
+        <div class="slider-row">
+          <span>上下の位置</span>
+          <input id="p4-y-slider" type="range" min="0" max="100" step="0.5" value="50" />
+          <span class="slider-val" id="p4-y-val">50%</span>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn btn-flex" id="p4-back-btn">← 文字入力に戻る</button>
+        <button type="button" class="btn btn-success btn-flex" id="generate-jpg-btn">🚀 確認OK！画像を生成する</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ページ5：生成された画像表示（保存／共有）
+         =================================================================== -->
+    <section class="page-view" id="page-5" aria-label="ページ5 できあがり表示">
+      <div class="result-clean-stage">
+        <div class="result-single-hero" id="page5-single-view">
+          <img id="page5-single-img" alt="生成されたJPG画像" />
+          <p class="hint-text" style="text-align: center;">
+            「保存 / 共有」を押すか、画像を長押しすると写真に保存できます
+          </p>
+          <button type="button" class="btn btn-success" style="width: 100%;" id="page5-single-save-btn">
+            💾 保存 / 共有（JPG）
+          </button>
+        </div>
+
+        <div class="result-single-hero" id="page5-batch-view" style="display: none;">
+          <button type="button" class="btn btn-success" style="width: 100%;" id="page5-batch-download-all-btn">
+            📥 まとめてダウンロード（順次JPG保存）
+          </button>
+          <div class="batch-grid" id="page5-batch-grid"></div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-amber btn-flex" id="p5-back-layout-btn">← レイアウト修正</button>
+          <button type="button" class="btn btn-flex" id="p5-restart-btn">🔄 最初から</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <canvas id="canvas" style="display: none;"></canvas>
+
+  <script>
+    /* =====================================================================
+       DOM要素の取得
+       ===================================================================== */
+    const stage = document.getElementById("stage");
+    const video = document.getElementById("video");
+    const bgPhotoImg = document.getElementById("bg-photo");
+    const overlayImg = document.getElementById("overlay");
+    const textLayer = document.getElementById("text-layer");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const stepHeaderTitle = document.getElementById("step-header-title");
+    const dots = [1, 2, 3, 4, 5].map((n) => document.getElementById(`dot-${n}`));
+    const headerPrevBtn = document.getElementById("header-prev-btn");
+    const headerNextBtn = document.getElementById("header-next-btn");
+
+    const pages = [1, 2, 3, 4, 5].map((n) => document.getElementById(`page-${n}`));
+    const stageHosts = {
+      1: document.getElementById("page1-stage-host"),
+      2: document.getElementById("page2-stage-host"),
+      3: document.getElementById("page3-stage-host"),
+      4: document.getElementById("page4-stage-host")
+    };
+
+    const photoInput = document.getElementById("photo-input");
+    const overlayInput = document.getElementById("overlay-input");
+    const pickPhotoBtn = document.getElementById("pick-photo-btn");
+    const useCameraBtn = document.getElementById("use-camera-btn");
+    const statusP1 = document.getElementById("status-p1");
+    const p1AdjustPanel = document.getElementById("p1-adjust-panel");
+    const p1SizeSlider = document.getElementById("p1-size-slider");
+    const p1RotSlider = document.getElementById("p1-rot-slider");
+    const p1SizeVal = document.getElementById("p1-size-val");
+    const p1RotVal = document.getElementById("p1-rot-val");
+    const p1ResetBtn = document.getElementById("p1-reset-btn");
+
+    const pickOverlayBtn = document.getElementById("pick-overlay-btn");
+    const skipOverlayBtn = document.getElementById("skip-overlay-btn");
+    const p2AdjustPanel = document.getElementById("p2-adjust-panel");
+    const p2SizeSlider = document.getElementById("p2-size-slider");
+    const p2RotSlider = document.getElementById("p2-rot-slider");
+    const p2XSlider = document.getElementById("p2-x-slider");
+    const p2YSlider = document.getElementById("p2-y-slider");
+    const p2SizeVal = document.getElementById("p2-size-val");
+    const p2RotVal = document.getElementById("p2-rot-val");
+    const p2XVal = document.getElementById("p2-x-val");
+    const p2YVal = document.getElementById("p2-y-val");
+    const p2ResetBtn = document.getElementById("p2-reset-btn");
+
+    const modeSingleBtn = document.getElementById("mode-single-btn");
+    const modeBatchBtn = document.getElementById("mode-batch-btn");
+    const singleModePanel = document.getElementById("single-mode-panel");
+    const singleTextInput = document.getElementById("single-text-input");
+    const clearSingleTextBtn = document.getElementById("clear-single-text-btn");
+    const batchModePanel = document.getElementById("batch-mode-panel");
+    const count5Btn = document.getElementById("count-5-btn");
+    const count10Btn = document.getElementById("count-10-btn");
+    const count20Btn = document.getElementById("count-20-btn");
+    const clearAllBatchBtn = document.getElementById("clear-all-batch-btn");
+    const batchItemsList = document.getElementById("batch-items-list");
+    const batchFilledCount = document.getElementById("batch-filled-count");
+
+    const fontSelect = document.getElementById("font-select");
+    const boldToggleBtn = document.getElementById("bold-toggle-btn");
+    const whiteOutlineBtn = document.getElementById("white-outline-btn");
+    const colorBtns = document.querySelectorAll(".color-btn");
+    const outlineSlider = document.getElementById("outline-slider");
+    const outlineVal = document.getElementById("outline-val");
+    const textSizeSlider = document.getElementById("text-size-slider");
+    const textRotSlider = document.getElementById("text-rot-slider");
+    const textXSlider = document.getElementById("text-x-slider");
+    const textYSlider = document.getElementById("text-y-slider");
+    const textSizeVal = document.getElementById("text-size-val");
+    const textRotVal = document.getElementById("text-rot-val");
+    const textXVal = document.getElementById("text-x-val");
+    const textYVal = document.getElementById("text-y-val");
+    const resetTextPosBtn = document.getElementById("reset-text-pos-btn");
+
+    const finalLayerTabs = document.querySelectorAll("[data-finallayer]");
+    const p4SizeSlider = document.getElementById("p4-size-slider");
+    const p4RotSlider = document.getElementById("p4-rot-slider");
+    const p4XSlider = document.getElementById("p4-x-slider");
+    const p4YSlider = document.getElementById("p4-y-slider");
+    const p4SizeVal = document.getElementById("p4-size-val");
+    const p4RotVal = document.getElementById("p4-rot-val");
+    const p4XVal = document.getElementById("p4-x-val");
+    const p4YVal = document.getElementById("p4-y-val");
+    const p4ResetBtn = document.getElementById("p4-reset-btn");
+    const generateJpgBtn = document.getElementById("generate-jpg-btn");
+
+    const page5SingleView = document.getElementById("page5-single-view");
+    const page5SingleImg = document.getElementById("page5-single-img");
+    const page5SingleSaveBtn = document.getElementById("page5-single-save-btn");
+    const page5BatchView = document.getElementById("page5-batch-view");
+    const page5BatchGrid = document.getElementById("page5-batch-grid");
+    const page5BatchDownloadAllBtn = document.getElementById("page5-batch-download-all-btn");
+
+    const toastEl = document.getElementById("toast");
+
+    /* =====================================================================
+       定数・状態管理
+       ===================================================================== */
+    const OUT_W = 1500;
+    const OUT_H = 1500;
+    const MAX_BATCH_SLOTS = 20;
+
+    const FONT_MAP = {
+      mochiyPop: '"Mochiy Pop One", "Zen Maru Gothic", sans-serif',
+      delaGothic: '"Dela Gothic One", "Zen Maru Gothic", sans-serif',
+      pottaOne: '"Potta One", "Zen Maru Gothic", sans-serif',
+      zenMaru: '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif',
+      kiwiMaru: '"Kiwi Maru", "Hiragino Maru Gothic ProN", sans-serif',
+      yuseiMagic: '"Yusei Magic", "Hiragino Maru Gothic ProN", sans-serif',
+      hachiMaru: '"Hachi Maru Pop", "Hiragino Maru Gothic ProN", sans-serif',
+      gothic: '"Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif',
+      mincho: '"Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", serif'
+    };
+
+    const INITIAL_BG = { sizePct: 100, xPct: 50, yPct: 50, rotDeg: 0, minSize: 30, maxSize: 300 };
+    const INITIAL_OVERLAY = { sizePct: 50, xPct: 50, yPct: 50, rotDeg: 0, minSize: 15, maxSize: 200 };
+    const INITIAL_TEXT = {
+      content: "",
+      fontKey: "mochiyPop",
+      textColor: "#111111",
+      bold: true,
+      whiteOutline: true,
+      outlineWidth1500: 14,
+      fontSize1500: 96,
+      xPct: 50,
+      yPct: 84,
+      rotDeg: 0,
+      minSize: 24,
+      maxSize: 280
+    };
+
+    const layerStates = {
+      bg: { ...INITIAL_BG },
+      overlay: { ...INITIAL_OVERLAY }
+    };
+    const textState = { ...INITIAL_TEXT };
+
+    let currentPage = 1;
+    let usePhotoMode = false;
+    let isOverlayVisible = true;
+    let currentMode = "single";
+    let batchCount = 10;
+    let batchValues = Array.from({ length: MAX_BATCH_SLOTS }, () => "");
+    let finalActiveLayer = "bg"; // "bg" | "overlay" | "text"
+    let latestSingleBlob = null;
+    let latestBatchItems = [];
+    let page5ResultKind = "single";
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+    }
+
+    function clamp(v, min, max) {
+      return Math.min(max, Math.max(min, v));
+    }
+
+    function normalizeDeg(deg) {
+      let d = deg % 360;
+      if (d > 180) d -= 360;
+      if (d < -180) d += 360;
+      return Math.round(d);
+    }
+
+    /* =====================================================================
+       レイヤー描画（中心座標＋拡大縮小＋回転）
+       ===================================================================== */
+    function applyImageLayerStyle(target) {
+      const img = target === "bg" ? bgPhotoImg : overlayImg;
+      const st = layerStates[target];
+      st.sizePct = clamp(st.sizePct, st.minSize, st.maxSize);
+      st.xPct = clamp(st.xPct, 0, 100);
+      st.yPct = clamp(st.yPct, 0, 100);
+      st.rotDeg = normalizeDeg(st.rotDeg);
+
+      img.style.width = `${st.sizePct}%`;
+      img.style.left = `${st.xPct}%`;
+      img.style.top = `${st.yPct}%`;
+      img.style.transform = `translate(-50%, -50%) rotate(${st.rotDeg}deg)`;
+    }
+
+    function applyTextStyle() {
+      const raw = textState.content.replace(/\\n/g, "\n");
+      const shouldShow = (currentPage === 3 || currentPage === 4) && raw.trim().length > 0;
+      if (!shouldShow) {
+        textLayer.style.display = "none";
+        return;
+      }
+
+      textState.fontSize1500 = clamp(textState.fontSize1500, textState.minSize, textState.maxSize);
+      textState.xPct = clamp(textState.xPct, 0, 100);
+      textState.yPct = clamp(textState.yPct, 0, 100);
+      textState.rotDeg = normalizeDeg(textState.rotDeg);
+
+      const stageW = stage.clientWidth || 440;
+      const scaleToStage = stageW / OUT_W;
+      const previewFontPx = Math.max(10, textState.fontSize1500 * scaleToStage);
+      const previewOutlinePx = textState.whiteOutline
+        ? Math.max(0.5, textState.outlineWidth1500 * scaleToStage)
+        : 0;
+
+      textLayer.style.display = "block";
+      textLayer.textContent = raw;
+      textLayer.style.color = textState.textColor;
+      textLayer.style.fontFamily = FONT_MAP[textState.fontKey] || FONT_MAP.mochiyPop;
+      textLayer.style.fontWeight = textState.bold ? "bold" : "normal";
+      textLayer.style.fontSize = `${previewFontPx}px`;
+      textLayer.style.left = `${textState.xPct}%`;
+      textLayer.style.top = `${textState.yPct}%`;
+      textLayer.style.transform = `translate(-50%, -50%) rotate(${textState.rotDeg}deg)`;
+
+      if (previewOutlinePx > 0) {
+        textLayer.style.webkitTextStroke = `${previewOutlinePx}px #ffffff`;
+        textLayer.style.paintOrder = "stroke fill";
+        textLayer.style.textShadow = `0 0 ${Math.max(1.5, previewOutlinePx * 0.7)}px rgba(255,255,255,0.92)`;
+      } else {
+        textLayer.style.webkitTextStroke = "0px transparent";
+        textLayer.style.textShadow = "none";
+      }
+    }
+
+    function syncAllSliders() {
+      // Page 1
+      p1SizeSlider.value = layerStates.bg.sizePct.toFixed(1);
+      p1SizeVal.textContent = `${layerStates.bg.sizePct.toFixed(0)}%`;
+      p1RotSlider.value = layerStates.bg.rotDeg;
+      p1RotVal.textContent = `${layerStates.bg.rotDeg}°`;
+
+      // Page 2
+      p2SizeSlider.value = layerStates.overlay.sizePct.toFixed(1);
+      p2SizeVal.textContent = `${layerStates.overlay.sizePct.toFixed(0)}%`;
+      p2RotSlider.value = layerStates.overlay.rotDeg;
+      p2RotVal.textContent = `${layerStates.overlay.rotDeg}°`;
+      p2XSlider.value = layerStates.overlay.xPct.toFixed(1);
+      p2XVal.textContent = `${layerStates.overlay.xPct.toFixed(0)}%`;
+      p2YSlider.value = layerStates.overlay.yPct.toFixed(1);
+      p2YVal.textContent = `${layerStates.overlay.yPct.toFixed(0)}%`;
+
+      // Page 3
+      const dOutline = Number((textState.outlineWidth1500 * (440 / OUT_W)).toFixed(1));
+      outlineSlider.value = dOutline;
+      outlineVal.textContent = `${dOutline}px`;
+      textSizeSlider.value = Math.round(textState.fontSize1500);
+      textSizeVal.textContent = `${Math.round(textState.fontSize1500)}`;
+      textRotSlider.value = textState.rotDeg;
+      textRotVal.textContent = `${textState.rotDeg}°`;
+      textXSlider.value = textState.xPct.toFixed(1);
+      textXVal.textContent = `${textState.xPct.toFixed(0)}%`;
+      textYSlider.value = textState.yPct.toFixed(1);
+      textYVal.textContent = `${textState.yPct.toFixed(0)}%`;
+
+      // Page 4
+      if (finalActiveLayer === "text") {
+        p4SizeSlider.min = textState.minSize;
+        p4SizeSlider.max = textState.maxSize;
+        p4SizeSlider.value = Math.round(textState.fontSize1500);
+        p4SizeVal.textContent = `${Math.round(textState.fontSize1500)}`;
+        p4RotSlider.value = textState.rotDeg;
+        p4RotVal.textContent = `${textState.rotDeg}°`;
+        p4XSlider.value = textState.xPct.toFixed(1);
+        p4XVal.textContent = `${textState.xPct.toFixed(0)}%`;
+        p4YSlider.value = textState.yPct.toFixed(1);
+        p4YVal.textContent = `${textState.yPct.toFixed(0)}%`;
+      } else {
+        const st = layerStates[finalActiveLayer];
+        p4SizeSlider.min = st.minSize;
+        p4SizeSlider.max = st.maxSize;
+        p4SizeSlider.value = st.sizePct.toFixed(1);
+        p4SizeVal.textContent = `${st.sizePct.toFixed(0)}%`;
+        p4RotSlider.value = st.rotDeg;
+        p4RotVal.textContent = `${st.rotDeg}°`;
+        p4XSlider.value = st.xPct.toFixed(1);
+        p4XVal.textContent = `${st.xPct.toFixed(0)}%`;
+        p4YSlider.value = st.yPct.toFixed(1);
+        p4YVal.textContent = `${st.yPct.toFixed(0)}%`;
+      }
+    }
+
+    /* =====================================================================
+       5ステップ ページ遷移管理
+       ===================================================================== */
+    function goToPage(targetPage) {
+      currentPage = clamp(targetPage, 1, 5);
+      pages.forEach((el, idx) => el.classList.toggle("active", idx + 1 === currentPage));
+      dots.forEach((dot, idx) => {
+        const n = idx + 1;
+        dot.className = "step-dot" + (n === currentPage ? " active" : n < currentPage ? " done" : "");
+      });
+
+      if (stageHosts[currentPage]) {
+        stageHosts[currentPage].appendChild(stage);
+      }
+
+      // ページごとのレイヤー表示制御
+      overlayImg.style.display = currentPage >= 2 && isOverlayVisible ? "block" : "none";
+      if (currentPage === 4) {
+        // 4ページ目は一番上の文字を確実に反映
+        applyTopTextForPreview();
+      }
+      applyImageLayerStyle("bg");
+      applyImageLayerStyle("overlay");
+      applyTextStyle();
+      syncAllSliders();
+
+      // ヘッダー更新
+      headerPrevBtn.disabled = currentPage === 1;
+      const titles = {
+        1: "1/5 ベース写真を選ぶ",
+        2: "2/5 透過画像を選ぶ",
+        3: "3/5 文字入力・設定",
+        4: "4/5 最終レイアウト確認",
+        5: "5/5 できあがり表示"
+      };
+      stepHeaderTitle.textContent = titles[currentPage];
+
+      if (currentPage === 1) {
+        headerNextBtn.disabled = false;
+        headerNextBtn.textContent = "次へ：透過画像 →";
+      } else if (currentPage === 2) {
+        headerNextBtn.disabled = false;
+        headerNextBtn.textContent = "次へ：文字入力 →";
+      } else if (currentPage === 3) {
+        headerNextBtn.disabled = false;
+        headerNextBtn.textContent = "最終レイアウトへ →";
+      } else if (currentPage === 4) {
+        headerNextBtn.disabled = false;
+        headerNextBtn.textContent = "画像を生成 →";
+      } else {
+        headerNextBtn.disabled = true;
+        headerNextBtn.textContent = "生成完了";
+      }
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function applyTopTextForPreview() {
+      if (currentMode === "batch") {
+        const firstFilled = batchValues.slice(0, batchCount).find((v) => v.trim().length > 0);
+        textState.content = firstFilled || batchValues[0] || "サンプル文字";
+      } else {
+        textState.content = singleTextInput.value.trim().length > 0 ? singleTextInput.value : "サンプル文字";
+      }
+    }
+
+    headerPrevBtn.addEventListener("click", () => goToPage(currentPage - 1));
+    headerNextBtn.addEventListener("click", () => {
+      if (currentPage === 4) {
+        runGenerateImages();
+      } else if (currentPage < 5) {
+        goToPage(currentPage + 1);
+      }
+    });
+
+    document.getElementById("to-page2-btn").addEventListener("click", () => goToPage(2));
+    document.getElementById("p2-back-btn").addEventListener("click", () => goToPage(1));
+    document.getElementById("to-page3-btn").addEventListener("click", () => goToPage(3));
+    document.getElementById("skip-overlay-btn").addEventListener("click", () => {
+      isOverlayVisible = false;
+      showToast("透過画像をスキップしました");
+      goToPage(3);
+    });
+    document.getElementById("p3-back-btn").addEventListener("click", () => goToPage(2));
+    document.getElementById("to-page4-btn").addEventListener("click", () => {
+      applyTopTextForPreview();
+      goToPage(4);
+      showToast("一番上の文字で最終レイアウト画面に移動しました");
+    });
+    document.getElementById("p4-back-btn").addEventListener("click", () => goToPage(3));
+    document.getElementById("p5-back-layout-btn").addEventListener("click", () => goToPage(4));
+    document.getElementById("p5-restart-btn").addEventListener("click", () => goToPage(1));
+
+    /* =====================================================================
+       写真・透過画像選択
+       ===================================================================== */
+    pickPhotoBtn.addEventListener("click", () => photoInput.click());
+    photoInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        bgPhotoImg.src = ev.target.result;
+        bgPhotoImg.onload = () => {
+          const ratio = bgPhotoImg.naturalHeight / bgPhotoImg.naturalWidth;
+          layerStates.bg = {
+            ...INITIAL_BG,
+            sizePct: ratio < 1 ? 100 / ratio : 100
+          };
+          usePhotoMode = true;
+          video.style.display = "none";
+          bgPhotoImg.style.display = "block";
+          useCameraBtn.style.display = "inline-flex";
+          p1AdjustPanel.style.display = "flex";
+          statusP1.textContent = "選んだ写真を表示中です。指で移動・拡大縮小・回転できます。";
+          applyImageLayerStyle("bg");
+          syncAllSliders();
+          showToast("📁 写真を読み込みました！");
+        };
+      };
+      reader.readAsDataURL(file);
+      photoInput.value = "";
+    });
+
+    useCameraBtn.addEventListener("click", () => {
+      usePhotoMode = false;
+      bgPhotoImg.style.display = "none";
+      video.style.display = "block";
+      useCameraBtn.style.display = "none";
+      p1AdjustPanel.style.display = "none";
+      statusP1.textContent = "カメラ映像を使用中です。";
+    });
+
+    pickOverlayBtn.addEventListener("click", () => overlayInput.click());
+    overlayInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        overlayImg.src = ev.target.result;
+        overlayImg.onload = () => {
+          isOverlayVisible = true;
+          layerStates.overlay = { ...INITIAL_OVERLAY };
+          overlayImg.style.display = "block";
+          applyImageLayerStyle("overlay");
+          syncAllSliders();
+          showToast("✨ 透過画像を読み込みました！");
+        };
+      };
+      reader.readAsDataURL(file);
+      overlayInput.value = "";
+    });
+
+    /* =====================================================================
+       スライダーイベント（各ページ＋最終レイアウトタブ1・2・3）
+       ===================================================================== */
+    p1SizeSlider.addEventListener("input", () => {
+      layerStates.bg.sizePct = Number(p1SizeSlider.value);
+      applyImageLayerStyle("bg");
+      syncAllSliders();
+    });
+    p1RotSlider.addEventListener("input", () => {
+      layerStates.bg.rotDeg = Number(p1RotSlider.value);
+      applyImageLayerStyle("bg");
+      syncAllSliders();
+    });
+    p1ResetBtn.addEventListener("click", () => {
+      layerStates.bg = { ...INITIAL_BG };
+      applyImageLayerStyle("bg");
+      syncAllSliders();
+    });
+
+    p2SizeSlider.addEventListener("input", () => {
+      layerStates.overlay.sizePct = Number(p2SizeSlider.value);
+      applyImageLayerStyle("overlay");
+      syncAllSliders();
+    });
+    p2RotSlider.addEventListener("input", () => {
+      layerStates.overlay.rotDeg = Number(p2RotSlider.value);
+      applyImageLayerStyle("overlay");
+      syncAllSliders();
+    });
+    p2XSlider.addEventListener("input", () => {
+      layerStates.overlay.xPct = Number(p2XSlider.value);
+      applyImageLayerStyle("overlay");
+      syncAllSliders();
+    });
+    p2YSlider.addEventListener("input", () => {
+      layerStates.overlay.yPct = Number(p2YSlider.value);
+      applyImageLayerStyle("overlay");
+      syncAllSliders();
+    });
+    p2ResetBtn.addEventListener("click", () => {
+      layerStates.overlay = { ...INITIAL_OVERLAY };
+      applyImageLayerStyle("overlay");
+      syncAllSliders();
+    });
+
+    fontSelect.addEventListener("change", () => {
+      textState.fontKey = fontSelect.value;
+      applyTextStyle();
+    });
+    boldToggleBtn.addEventListener("click", () => {
+      textState.bold = !textState.bold;
+      boldToggleBtn.classList.toggle("active", textState.bold);
+      applyTextStyle();
+    });
+    whiteOutlineBtn.addEventListener("click", () => {
+      textState.whiteOutline = !textState.whiteOutline;
+      whiteOutlineBtn.classList.toggle("active", textState.whiteOutline);
+      applyTextStyle();
+    });
+    colorBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        textState.textColor = btn.dataset.color;
+        colorBtns.forEach((b) => b.classList.toggle("active", b === btn));
+        applyTextStyle();
+      });
+    });
+    outlineSlider.addEventListener("input", () => {
+      const val = Number(outlineSlider.value);
+      textState.outlineWidth1500 = val * (OUT_W / 440);
+      if (val > 0 && !textState.whiteOutline) {
+        textState.whiteOutline = true;
+        whiteOutlineBtn.classList.add("active");
+      }
+      applyTextStyle();
+      syncAllSliders();
+    });
+    textSizeSlider.addEventListener("input", () => {
+      textState.fontSize1500 = Number(textSizeSlider.value);
+      applyTextStyle();
+      syncAllSliders();
+    });
+    textRotSlider.addEventListener("input", () => {
+      textState.rotDeg = Number(textRotSlider.value);
+      applyTextStyle();
+      syncAllSliders();
+    });
+    textXSlider.addEventListener("input", () => {
+      textState.xPct = Number(textXSlider.value);
+      applyTextStyle();
+      syncAllSliders();
+    });
+    textYSlider.addEventListener("input", () => {
+      textState.yPct = Number(textYSlider.value);
+      applyTextStyle();
+      syncAllSliders();
+    });
+    resetTextPosBtn.addEventListener("click", () => {
+      textState.fontSize1500 = INITIAL_TEXT.fontSize1500;
+      textState.xPct = INITIAL_TEXT.xPct;
+      textState.yPct = INITIAL_TEXT.yPct;
+      textState.rotDeg = 0;
+      applyTextStyle();
+      syncAllSliders();
+    });
+
+    // 最終レイアウト（タブ1・2・3）
+    finalLayerTabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        finalActiveLayer = btn.dataset.finallayer;
+        finalLayerTabs.forEach((b) => b.classList.toggle("active", b === btn));
+        syncAllSliders();
+      });
+    });
+    p4SizeSlider.addEventListener("input", () => {
+      if (finalActiveLayer === "text") {
+        textState.fontSize1500 = Number(p4SizeSlider.value);
+        applyTextStyle();
+      } else {
+        layerStates[finalActiveLayer].sizePct = Number(p4SizeSlider.value);
+        applyImageLayerStyle(finalActiveLayer);
+      }
+      syncAllSliders();
+    });
+    p4RotSlider.addEventListener("input", () => {
+      if (finalActiveLayer === "text") {
+        textState.rotDeg = Number(p4RotSlider.value);
+        applyTextStyle();
+      } else {
+        layerStates[finalActiveLayer].rotDeg = Number(p4RotSlider.value);
+        applyImageLayerStyle(finalActiveLayer);
+      }
+      syncAllSliders();
+    });
+    p4XSlider.addEventListener("input", () => {
+      if (finalActiveLayer === "text") {
+        textState.xPct = Number(p4XSlider.value);
+        applyTextStyle();
+      } else {
+        layerStates[finalActiveLayer].xPct = Number(p4XSlider.value);
+        applyImageLayerStyle(finalActiveLayer);
+      }
+      syncAllSliders();
+    });
+    p4YSlider.addEventListener("input", () => {
+      if (finalActiveLayer === "text") {
+        textState.yPct = Number(p4YSlider.value);
+        applyTextStyle();
+      } else {
+        layerStates[finalActiveLayer].yPct = Number(p4YSlider.value);
+        applyImageLayerStyle(finalActiveLayer);
+      }
+      syncAllSliders();
+    });
+    p4ResetBtn.addEventListener("click", () => {
+      if (finalActiveLayer === "bg") {
+        layerStates.bg = { ...INITIAL_BG };
+        applyImageLayerStyle("bg");
+      } else if (finalActiveLayer === "overlay") {
+        layerStates.overlay = { ...INITIAL_OVERLAY };
+        applyImageLayerStyle("overlay");
+      } else {
+        textState.fontSize1500 = INITIAL_TEXT.fontSize1500;
+        textState.xPct = INITIAL_TEXT.xPct;
+        textState.yPct = INITIAL_TEXT.yPct;
+        textState.rotDeg = 0;
+        applyTextStyle();
+      }
+      syncAllSliders();
+      showToast("選択中のレイヤーをリセットしました");
+    });
+
+    /* =====================================================================
+       タッチ／ポインター操作（指1本移動・2本指ピンチ拡大縮小＆回転）
+       ===================================================================== */
+    const activePointers = new Map();
+    let gestureStart = null;
+
+    function getActiveTouchTarget() {
+      if (currentPage === 1) return usePhotoMode ? "bg" : null;
+      if (currentPage === 2) return isOverlayVisible ? "overlay" : null;
+      if (currentPage === 3) return "text";
+      if (currentPage === 4) {
+        if (finalActiveLayer === "bg") return usePhotoMode ? "bg" : null;
+        if (finalActiveLayer === "overlay") return isOverlayVisible ? "overlay" : null;
+        return "text";
+      }
+      return null;
+    }
+
+    function getDist(p1, p2) {
+      return Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    }
+    function getAngle(p1, p2) {
+      return (Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180) / Math.PI;
+    }
+    function getMid(p1, p2) {
+      return { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+    }
+
+    function beginGesture() {
+      const target = getActiveTouchTarget();
+      const pts = Array.from(activePointers.values());
+      if (!target || pts.length === 0) {
+        gestureStart = null;
+        return;
+      }
+      const st = target === "text" ? textState : layerStates[target];
+      const startSize = target === "text" ? st.fontSize1500 : st.sizePct;
+
+      if (pts.length === 1) {
+        gestureStart = {
+          mode: "drag",
+          target,
+          x: pts[0].x,
+          y: pts[0].y,
+          startXPct: st.xPct,
+          startYPct: st.yPct
+        };
+      } else {
+        const mid = getMid(pts[0], pts[1]);
+        gestureStart = {
+          mode: "pinch",
+          target,
+          dist: Math.max(10, getDist(pts[0], pts[1])),
+          angle: getAngle(pts[0], pts[1]),
+          midX: mid.x,
+          midY: mid.y,
+          startSize,
+          startRot: st.rotDeg,
+          startXPct: st.xPct,
+          startYPct: st.yPct
+        };
+      }
+    }
+
+    stage.addEventListener("pointerdown", (e) => {
+      stage.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      beginGesture();
+    });
+
+    stage.addEventListener("pointermove", (e) => {
+      if (!gestureStart || !activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const rect = stage.getBoundingClientRect();
+      const pts = Array.from(activePointers.values());
+      const t = gestureStart.target;
+      const st = t === "text" ? textState : layerStates[t];
+
+      if (gestureStart.mode === "drag" && pts.length === 1) {
+        const dxPct = ((pts[0].x - gestureStart.x) / rect.width) * 100;
+        const dyPct = ((pts[0].y - gestureStart.y) / rect.height) * 100;
+        st.xPct = gestureStart.startXPct + dxPct;
+        st.yPct = gestureStart.startYPct + dyPct;
+      } else if (gestureStart.mode === "pinch" && pts.length >= 2) {
+        const scale = getDist(pts[0], pts[1]) / gestureStart.dist;
+        const dAngle = getAngle(pts[0], pts[1]) - gestureStart.angle;
+        const mid = getMid(pts[0], pts[1]);
+
+        if (t === "text") {
+          st.fontSize1500 = clamp(gestureStart.startSize * scale, st.minSize, st.maxSize);
+        } else {
+          st.sizePct = clamp(gestureStart.startSize * scale, st.minSize, st.maxSize);
+        }
+        st.rotDeg = normalizeDeg(gestureStart.startRot + dAngle);
+        st.xPct = gestureStart.startXPct + ((mid.x - gestureStart.midX) / rect.width) * 100;
+        st.yPct = gestureStart.startYPct + ((mid.y - gestureStart.midY) / rect.height) * 100;
+      }
+
+      if (t === "text") applyTextStyle();
+      else applyImageLayerStyle(t);
+      syncAllSliders();
+    });
+
+    function endGesture(e) {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.delete(e.pointerId);
+        beginGesture();
+      }
+    }
+    stage.addEventListener("pointerup", endGesture);
+    stage.addEventListener("pointercancel", endGesture);
+
+    /* =====================================================================
+       単発＆連続入力（5個／10個／20個）
+       ===================================================================== */
+    function switchMode(mode) {
+      currentMode = mode;
+      const isSingle = mode === "single";
+      modeSingleBtn.classList.toggle("active", isSingle);
+      modeBatchBtn.classList.toggle("active", !isSingle);
+      singleModePanel.style.display = isSingle ? "flex" : "none";
+      batchModePanel.classList.toggle("open", !isSingle);
+      if (isSingle) {
+        textState.content = singleTextInput.value;
+      } else {
+        textState.content = (batchValues[0] || "").trim() ? batchValues[0] : "サンプル文字";
+      }
+      applyTextStyle();
+    }
+    modeSingleBtn.addEventListener("click", () => switchMode("single"));
+    modeBatchBtn.addEventListener("click", () => switchMode("batch"));
+
+    singleTextInput.addEventListener("input", () => {
+      textState.content = singleTextInput.value;
+      applyTextStyle();
+    });
+    clearSingleTextBtn.addEventListener("click", () => {
+      singleTextInput.value = "";
+      textState.content = "";
+      applyTextStyle();
+    });
+
+    function updateBatchFilledCount() {
+      const cnt = batchValues.slice(0, batchCount).filter((v) => v.trim().length > 0).length;
+      batchFilledCount.textContent = `入力済み：${cnt} / ${batchCount}件`;
+    }
+
+    function renderBatchInputs() {
+      batchItemsList.innerHTML = "";
+      for (let i = 0; i < batchCount; i++) {
+        const card = document.createElement("div");
+        card.className = "batch-item-card";
+        const head = document.createElement("div");
+        head.className = "batch-item-head";
+        head.innerHTML = `<span>入力 ${i + 1} / ${batchCount}</span>`;
+        const inputEl = document.createElement("input");
+        inputEl.type = "text";
+        inputEl.className = "batch-item-input";
+        inputEl.placeholder = `${i + 1}枚目の文字（空欄はスキップ）`;
+        inputEl.value = batchValues[i] || "";
+        inputEl.addEventListener("input", () => {
+          batchValues[i] = inputEl.value;
+          textState.content = inputEl.value || (i === 0 ? "サンプル文字" : "");
+          applyTextStyle();
+          updateBatchFilledCount();
+        });
+        card.appendChild(head);
+        card.appendChild(inputEl);
+        batchItemsList.appendChild(card);
+      }
+      updateBatchFilledCount();
+    }
+
+    function setBatchCount(n) {
+      batchCount = n;
+      count5Btn.className = "btn btn-flex" + (n === 5 ? " active btn-outline-active" : "");
+      count10Btn.className = "btn btn-flex" + (n === 10 ? " active btn-outline-active" : "");
+      count20Btn.className = "btn btn-flex" + (n === 20 ? " active btn-outline-active" : "");
+      renderBatchInputs();
+    }
+    count5Btn.addEventListener("click", () => setBatchCount(5));
+    count10Btn.addEventListener("click", () => setBatchCount(10));
+    count20Btn.addEventListener("click", () => setBatchCount(20));
+    clearAllBatchBtn.addEventListener("click", () => {
+      batchValues = Array.from({ length: MAX_BATCH_SLOTS }, () => "");
+      renderBatchInputs();
+      textState.content = "";
+      applyTextStyle();
+    });
+
+    /* =====================================================================
+       1500x1500px JPG画像合成（回転対応）
+       ===================================================================== */
+    function drawRotatedImageLayer(img, st) {
+      if (!img.complete || !img.naturalWidth) return;
+      const ratio = img.naturalHeight / img.naturalWidth;
+      const drawW = OUT_W * (st.sizePct / 100);
+      const drawH = drawW * ratio;
+      const cx = OUT_W * (st.xPct / 100);
+      const cy = OUT_H * (st.yPct / 100);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((st.rotDeg * Math.PI) / 180);
+      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.restore();
+    }
+
+    async function renderCompositeJpgBlob(customText) {
+      if (document.fonts && document.fonts.ready) {
+        try {
+          await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]);
+        } catch (_) {}
+      }
+
+      canvas.width = OUT_W;
+      canvas.height = OUT_H;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, OUT_W, OUT_H);
+
+      // 第1層：背景写真 or カメラ映像
+      if (usePhotoMode) {
+        drawRotatedImageLayer(bgPhotoImg, layerStates.bg);
+      } else if (video.videoWidth && video.videoHeight) {
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        const minSide = Math.min(vw, vh);
+        ctx.drawImage(video, (vw - minSide) / 2, (vh - minSide) / 2, minSide, minSide, 0, 0, OUT_W, OUT_H);
+      }
+
+      // 第2層：透過PNG
+      if (isOverlayVisible) {
+        drawRotatedImageLayer(overlayImg, layerStates.overlay);
+      }
+
+      // 第3層：文字（回転対応）
+      const raw = (customText ?? textState.content).replace(/\\n/g, "\n");
+      if (raw.trim().length > 0) {
+        const lines = raw.split("\n");
+        const fontSize = textState.fontSize1500;
+        const lineHeight = fontSize * 1.25;
+        const cx = OUT_W * (textState.xPct / 100);
+        const cy = OUT_H * (textState.yPct / 100);
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((textState.rotDeg * Math.PI) / 180);
+        ctx.font = `${textState.bold ? "bold " : ""}${fontSize}px ${FONT_MAP[textState.fontKey] || FONT_MAP.mochiyPop}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineJoin = "round";
+        ctx.miterLimit = 2;
+
+        const firstY = -(lines.length * lineHeight) / 2 + lineHeight / 2;
+        lines.forEach((line, idx) => {
+          const y = firstY + idx * lineHeight;
+          if (textState.whiteOutline && textState.outlineWidth1500 > 0) {
+            ctx.lineWidth = textState.outlineWidth1500 * 2;
+            ctx.strokeStyle = "#ffffff";
+            ctx.strokeText(line, 0, y);
+          }
+          ctx.fillStyle = textState.textColor;
+          ctx.fillText(line, 0, y);
+        });
+        ctx.restore();
+      }
+
+      return new Promise((resolve, reject) => {
+        canvas.toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error("toBlob failed"))),
+          "image/jpeg",
+          0.92
+        );
+      });
+    }
+
+    async function saveOrShareJpgBlob(blob, fileName) {
+      const file = new File([blob], fileName, { type: "image/jpeg" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: fileName });
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    async function runGenerateImages() {
+      generateJpgBtn.disabled = true;
+      generateJpgBtn.textContent = "⏳ 生成中...";
+      try {
+        if (currentMode === "single") {
+          const blob = await renderCompositeJpgBlob(singleTextInput.value);
+          latestSingleBlob = blob;
+          page5ResultKind = "single";
+          page5SingleView.style.display = "flex";
+          page5BatchView.style.display = "none";
+          if (page5SingleImg.src.startsWith("blob:")) URL.revokeObjectURL(page5SingleImg.src);
+          page5SingleImg.src = URL.createObjectURL(blob);
+          goToPage(5);
+          showToast("✅ JPGを生成しました！");
+        } else {
+          const targets = [];
+          for (let i = 0; i < batchCount; i++) {
+            if ((batchValues[i] || "").trim().length > 0) {
+              targets.push({ slotIndex: i + 1, text: batchValues[i] });
+            }
+          }
+          if (targets.length === 0) {
+            showToast("連続入力の文字がありません");
+            return;
+          }
+          latestBatchItems.forEach((it) => URL.revokeObjectURL(it.url));
+          latestBatchItems = [];
+          page5BatchGrid.innerHTML = "";
+
+          for (let i = 0; i < targets.length; i++) {
+            const t = targets[i];
+            const blob = await renderCompositeJpgBlob(t.text);
+            const url = URL.createObjectURL(blob);
+            const fileName = `icon_${String(t.slotIndex).padStart(2, "0")}_${Date.now()}.jpg`;
+            const itemObj = { blob, url, fileName, label: t.text.replace(/\\n/g, " / "), slotIndex: t.slotIndex };
+            latestBatchItems.push(itemObj);
+
+            const card = document.createElement("div");
+            card.className = "generated-card";
+            card.innerHTML = `<img src="${url}" alt=""><div class="generated-caption">#${t.slotIndex} ${itemObj.label}</div>`;
+            const actions = document.createElement("div");
+            actions.className = "generated-actions";
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn-success";
+            btn.textContent = "保存 / 共有";
+            btn.addEventListener("click", () => saveOrShareJpgBlob(itemObj.blob, itemObj.fileName));
+            actions.appendChild(btn);
+            card.appendChild(actions);
+            page5BatchGrid.appendChild(card);
+          }
+          page5ResultKind = "batch";
+          page5SingleView.style.display = "none";
+          page5BatchView.style.display = "flex";
+          goToPage(5);
+          showToast(`✅ ${latestBatchItems.length}枚のJPGを生成しました！`);
+        }
+      } finally {
+        generateJpgBtn.disabled = false;
+        generateJpgBtn.textContent = "🚀 確認OK！画像を生成する";
+      }
+    }
+
+    generateJpgBtn.addEventListener("click", runGenerateImages);
+    page5SingleSaveBtn.addEventListener("click", () => {
+      if (latestSingleBlob) saveOrShareJpgBlob(latestSingleBlob, `icon_${Date.now()}.jpg`);
+    });
+    page5BatchDownloadAllBtn.addEventListener("click", async () => {
+      for (const it of latestBatchItems) {
+        const a = document.createElement("a");
+        a.href = it.url;
+        a.download = it.fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    });
+
+    /* =====================================================================
+       カメラ初期化
+       ===================================================================== */
+    async function startCamera() {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1500 }, height: { ideal: 1500 } }
+        });
+        video.srcObject = stream;
+      } catch (_) {}
+    }
+
+    renderBatchInputs();
+    goToPage(1);
+    startCamera();
+  </script>
+</body>
+</html>
